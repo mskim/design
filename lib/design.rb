@@ -1,5 +1,6 @@
 module RubyUI; end
 
+require_relative "design/version"
 require_relative "design/engine"
 require_relative "design/action_registry"
 
