@@ -22,6 +22,22 @@ class Design::BookDesignFileExportTest < ActiveSupport::TestCase
     Design::ThemeImportService.new(LEGACY).import!.tap { it.update!(name: "클래식") }
   end
 
+  test "a published design is a v6 package named after the theme, with its design.yml" do
+    designcraft_cli!
+    theme = Design::ThemeImportService.new(LEGACY).import!
+    theme.update!(book_types: %w[novel])
+    design = Design::BookDesignFile::DesignWriter.new(theme).design
+    path = Design::BookDesignFile::Exporter.new(theme).publish!(@dir, design: design)
+    assert_equal "#{theme.file_basename}.book_design", File.basename(path)
+    open(path) do |package|
+      assert package.v6?
+      assert_equal [ theme.name, theme.locale ], [ package.name, package.locale ]
+      assert_equal design.to_yaml, package.design.to_yaml
+      refute package.manifest.key?("theme")
+      assert package.manifest["published_at"]
+    end
+  end
+
   test "export, open, load: the same size, margins and styles under the file's name" do
     designcraft_cli!
     theme = classic

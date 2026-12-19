@@ -18,6 +18,14 @@ ko:
       published_on: "%{date}에 게시"
       download: "내려받기"
       copy_to_draft: "새 초안으로 복사"
+      publishing: "게시하는 중… (이 페이지는 저절로 새로 고쳐집니다)"
+      publish_queued: "게시를 시작했습니다"
+      refusal:
+        published: "이미 게시된 디자인입니다"
+        not_checked: "먼저 확인을 실행하세요"
+        check_errors: "확인에서 오류가 나왔습니다. 고친 뒤 다시 확인하세요"
+        changed: "확인한 뒤 디자인이 바뀌었습니다. 다시 확인하세요"
+        file_exists: "같은 이름의 게시 파일이 이미 있습니다. 다른 이름으로 게시하세요"
       check:
         no_book_types: "이 디자인을 쓸 책 종류를 고르세요"
         no_chapter: "장(chapter) 디자인이 없습니다"

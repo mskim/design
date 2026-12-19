@@ -18,6 +18,14 @@ en:
       published_on: "Published %{date}"
       download: "Download"
       copy_to_draft: "Copy to new draft"
+      publishing: "Publishing… (this page reloads itself)"
+      publish_queued: "Publishing started"
+      refusal:
+        published: "This design is already published"
+        not_checked: "Run Check first"
+        check_errors: "The check found errors: fix them and check again"
+        changed: "The design changed since the check: check again"
+        file_exists: "A published file of this name exists: publish under another name"
       check:
         no_book_types: "Choose the book types this design is for"
         no_chapter: "The design has no chapter"

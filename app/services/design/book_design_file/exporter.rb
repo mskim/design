@@ -53,17 +53,15 @@ module Design
         DesignCraftRb::BookDesign::Name.of(design_name).locale == theme.locale
       end
 
-      # Writes dir/#file_name; returns its path.
-      def export!(dir)
-        require_designcraft!
-        Dir.mktmpdir("book_design") do |work|
-          inner = doc_types = cover = nil
-          DesignCraftRb::Client.open do |client|
-            inner, doc_types = write_inner_page(client, work)
-            cover = write_book_cover(client, work) if @cover
-          end
-          DesignCraftRb::BookDesign::Package.write(name: design_name, inner_page: inner, book_cover: cover&.first, to: dir,
-                                                   manifest: manifest(inner, doc_types, cover&.last))
+      # Writes dir/#file_name (v5); returns its path.
+      def export!(dir) = write_package(dir) { it }
+
+      # The published file (spec 2026-12-19 §4.1, §6 Publish): v6, the design's design.yml
+      # beside the laid-out samples, named after Theme#file_basename. The manifest leaves out the
+      # rows (`theme`): design.yml is the design.
+      def publish!(dir, design:)
+        write_package(dir, filename: theme.file_basename, design: design) do |manifest|
+          manifest.except("theme").merge("locale" => theme.locale, "published_at" => Time.current.utc.iso8601)
         end
       end
 
@@ -83,6 +81,20 @@ module Design
       end
 
       private
+
+      # Lays the samples (and cover) out and writes the package; the block gets the manifest.
+      def write_package(dir, **options)
+        require_designcraft!
+        Dir.mktmpdir("book_design") do |work|
+          inner = doc_types = cover = nil
+          DesignCraftRb::Client.open do |client|
+            inner, doc_types = write_inner_page(client, work)
+            cover = write_book_cover(client, work) if @cover
+          end
+          DesignCraftRb::BookDesign::Package.write(name: design_name, inner_page: inner, book_cover: cover&.first, to: dir,
+                                                   manifest: yield(manifest(inner, doc_types, cover&.last)), **options)
+        end
+      end
 
       def require_designcraft!
         require "designcraft_rb"

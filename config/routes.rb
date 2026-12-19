@@ -5,6 +5,7 @@ Design::Engine.routes.draw do
     post :generate_sizes, on: :member
     # Draft → check → publish (spec 2026-12-19 §6).
     resource :check, only: :create, controller: "theme_checks"
+    resource :publication, only: :create, controller: "theme_publications"
     # "Copy for another size": another size is another design.
     resource :size_copy, only: [ :new, :create ]
     resources :theme_paragraph_styles, only: [:edit, :update], controller: "theme_paragraph_styles"

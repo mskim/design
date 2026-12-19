@@ -46,7 +46,7 @@ module Design
           check_grid if @result["status"] == "checked"
         end
 
-        def publishable? = defined?(Design::ThemePublisher) && Design::ThemePublisher.new(@theme).publishable?
+        def publishable? = !@result["publishing"] && Design::ThemePublisher.new(@theme).publishable?
 
         def check_status
           status = @result["status"]
@@ -59,6 +59,7 @@ module Design
           else
             p(class: "text-sm", data: { check_status: "checked" }) { summary }
           end
+          p(class: "text-sm text-slate-600", data: { publish_status: "running" }) { t("publishing") } if @result["publishing"]
           p(class: "text-sm text-red-700") { "#{t('publish_failed')}: #{@result['publish_error']}" } if @result["publish_error"]
         end
 
@@ -105,8 +106,10 @@ module Design
         def published_actions
           p(class: "text-sm text-slate-600") { t("published_on", date: I18n.l(@theme.published_at.to_date)) } if @theme.published_at
           div(class: "flex gap-3") do
-            a(href: helpers.theme_package_path(@theme)) { RubyUI::Button(variant: :primary) { t("download") } }
-            post_button(helpers.theme_draft_copy_path(@theme), t("copy_to_draft"))
+            # Download and Copy arrive with Task 10's routes; until then the buttons are left out.
+            routes = Design::Engine.routes.url_helpers
+            a(href: helpers.theme_package_path(@theme)) { RubyUI::Button(variant: :primary) { t("download") } } if routes.respond_to?(:theme_package_path)
+            post_button(helpers.theme_draft_copy_path(@theme), t("copy_to_draft")) if routes.respond_to?(:theme_draft_copy_path)
           end
         end
 

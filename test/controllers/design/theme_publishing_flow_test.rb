@@ -62,4 +62,26 @@ class Design::ThemePublishingFlowTest < ActionDispatch::IntegrationTest
     post "/design/themes/#{@theme.id}/check"
     assert_response :forbidden
   end
+
+  test "Publish queues the publish once the check is clean, and refuses before" do
+    post "/design/themes/#{@theme.id}/publication"
+    assert_redirected_to "/design/themes/#{@theme.id}"
+    assert_equal I18n.t("design.publishing.refusal.not_checked"), flash[:alert]
+
+    post "/design/themes/#{@theme.id}/check"
+    perform_enqueued_jobs
+    assert_enqueued_with(job: Design::ThemePublishJob) { post "/design/themes/#{@theme.id}/publication" }
+    assert @theme.reload.check_result["publishing"]
+  end
+
+  test "once published, the page stops reloading itself" do
+    post "/design/themes/#{@theme.id}/check"
+    perform_enqueued_jobs
+    writer = ->(theme, dir, _) { File.join(dir, "#{theme.file_basename}.book_design").tap { File.write(it, "zip") } }
+    @theme.reload.update!(check_result: @theme.check_result.merge("publishing" => true))
+    Design::ThemePublisher.new(@theme, writer: writer).publish!
+    get "/design/themes/#{@theme.id}"
+    assert_select "[data-publishing=published]"
+    assert_select "meta[http-equiv=refresh]", count: 0
+  end
 end
