@@ -8,12 +8,13 @@ class Design::ThemeCheckTest < ActiveSupport::TestCase
 
   # Every materialized design laid out as one clean page, unless `issues` names it ("size doc_type").
   class FakeLayout
-    attr_reader :sizes
+    attr_reader :sizes, :font_dir
 
     def initialize(issues = {}) = @issues = issues
 
-    def call(materializers)
+    def call(materializers, font_dir: nil)
       @sizes = materializers.keys
+      @font_dir = font_dir
       materializers.to_h do |size, m|
         [ size, m.document_designs.to_h { |dd| [ dd.doc_type, { "pages" => 1, "errors" => Array(@issues["#{size} #{dd.doc_type}"]), "warnings" => [] } ] } ]
       end
@@ -72,5 +73,52 @@ class Design::ThemeCheckTest < ActiveSupport::TestCase
   test "a doc type without a design is a warning" do
     @theme.default_paper_size.document_designs.find_by(doc_type: "copyright")&.destroy
     assert check["warnings"].any? { it.start_with?("copyright") }
+  end
+
+  test "the layout uses Check's font folder" do
+    layout = FakeLayout.new
+    check(layout: layout)
+    assert_equal @fonts, layout.font_dir
+  end
+
+  test "a design with no chapter is an error, reported once" do
+    @theme.default_paper_size.document_designs.find_by!(doc_type: "chapter").destroy
+    result = check
+    assert_includes result["errors"], I18n.t("design.publishing.check.no_chapter")
+    assert_empty result["warnings"].grep(/\Achapter: /), "not also a no-design warning"
+  end
+
+  test "a design that fails to resolve at one size is an error for that size; the others are laid out" do
+    bd = DesignCraftRb::BookDesign
+    resolver_new = bd::Resolver.method(:new)
+    bd::Resolver.singleton_class.define_method(:new) do |design, **options|
+      raise bd::Resolver::Error, "no room" if options[:size] == "210x297"
+
+      resolver_new.call(design, **options)
+    end
+    layout = FakeLayout.new
+    result = check(layout: layout)
+    assert_includes result["errors"], "210x297: no room"
+    assert_includes layout.sizes, "152x225"
+    refute_includes layout.sizes, "210x297"
+  ensure
+    bd::Resolver.singleton_class.remove_method(:new)
+  end
+
+  test "a theme with no paper size is an error, and has no design.yml to hash" do
+    @theme.paper_sizes.destroy_all
+    assert_raises(Design::BookDesignFile::DesignWriter::NoPaperSize) { Design::BookDesignFile::DesignWriter.new(@theme.reload) }
+    result = check
+    assert result["errors"].any? { it.include?("no paper size") }
+    assert_nil result["design_sha256"]
+    assert_nil Design::ThemeCheck.design_sha256(@theme)
+  end
+
+  test "Check validates and hashes the very design.yml the draft writes" do
+    yaml = Design::BookDesignFile::DesignWriter.new(@theme).to_yaml
+    design, sha = Design::ThemeCheck.written(@theme)
+    assert_equal [ yaml, DesignCraftRb::BookDesign::DesignFile.sha256(yaml) ], [ design.to_yaml, sha ]
+    assert_equal sha, Design::ThemeCheck.design_sha256(@theme)
+    assert_equal sha, check["design_sha256"]
   end
 end

@@ -34,8 +34,7 @@ module Design
     def publishable? = refusal.nil?
 
     def publish!
-      design = BookDesignFile::DesignWriter.new(@theme).design
-      sha = DesignCraftRb::BookDesign::DesignFile.sha256(design.to_yaml)
+      design, sha = Design::ThemeCheck.written(@theme) # the bytes Check hashed (design_sha256)
       refuse!(refusal(sha))
       Dir.mktmpdir("publish") do |tmp|
         written = @writer.call(@theme, tmp, design)

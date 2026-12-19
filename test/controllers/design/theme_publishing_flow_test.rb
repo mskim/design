@@ -8,7 +8,7 @@ class Design::ThemePublishingFlowTest < ActionDispatch::IntegrationTest
   LEGACY = Rails.root.join("test/fixtures/files/sample.book_design")
 
   class CleanLayout
-    def call(materializers) = materializers.transform_values { |m| m.document_designs.to_h { [ it.doc_type, { "pages" => 1, "errors" => [], "warnings" => [] } ] } }
+    def call(materializers, **) = materializers.transform_values { |m| m.document_designs.to_h { [ it.doc_type, { "pages" => 1, "errors" => [], "warnings" => [] } ] } }
   end
 
   setup do
@@ -49,7 +49,7 @@ class Design::ThemePublishingFlowTest < ActionDispatch::IntegrationTest
   end
 
   test "a failed check says so" do
-    Design::ThemeCheck.layout = Class.new { def call(*) = raise("engine gone") }.new
+    Design::ThemeCheck.layout = Class.new { def call(*, **) = raise("engine gone") }.new
     post "/design/themes/#{@theme.id}/check"
     perform_enqueued_jobs
     assert_equal "failed", @theme.reload.check_result["status"]

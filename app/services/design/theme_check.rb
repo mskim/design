@@ -3,9 +3,9 @@ require "designcraft_rb"
 module Design
   # Spec 2026-12-19 §6 "Check": the draft written as design.yml and validated, resolved at every
   # offered size (Resolver.offered_sizes) and materialized, each size's samples laid out
-  # (`layout`, ThemeCheck::Layout by default: designcraft-cli with preflight). The result is what
-  # Publish requires: no errors, and a design_sha256 that still matches the draft. Errors block
-  # publishing; warnings don't.
+  # (`layout`, ThemeCheck::Layout by default: designcraft-cli with preflight, in the font folder
+  # Check was given). The result is what Publish requires: no errors, and a design_sha256 that
+  # still matches the draft. Errors block publishing; warnings don't.
   #
   #   Design::ThemeCheck.new(theme).call
   #   # => { "status" => "checked", "design_sha256" => …, "sizes" => [...], "errors" => [...],
@@ -19,10 +19,18 @@ module Design
       # The layout a check uses unless given one (tests set a stand-in).
       def layout = @layout || Layout.new
 
+      # The design.yml the draft writes now, parsed back, and its SHA-256: Check validates and
+      # hashes, and Publish publishes and stamps, these very bytes. Raises DesignFile::Invalid or
+      # DesignWriter::NoPaperSize.
+      def written(theme)
+        yaml = BookDesignFile::DesignWriter.new(theme).to_yaml
+        [ BD::DesignFile.parse(yaml), BD::DesignFile.sha256(yaml) ]
+      end
+
       # The SHA-256 of the design.yml the draft writes now; nil when it can't be written.
       def design_sha256(theme)
-        BD::DesignFile.sha256(BookDesignFile::DesignWriter.new(theme).to_yaml)
-      rescue BD::DesignFile::Invalid, ArgumentError
+        written(theme).last
+      rescue BD::DesignFile::Invalid, BookDesignFile::DesignWriter::NoPaperSize
         nil
       end
     end
@@ -36,16 +44,18 @@ module Design
     def call
       @errors = []
       @warnings = []
-      design = written_design or return result
-      @sha = BD::DesignFile.sha256(design.to_yaml)
+      design, @sha = written_design
+      return result unless design
+
       @warnings.concat(design.warnings)
       @errors << t("no_book_types") if @theme.book_types.blank?
       @errors << t("no_chapter") unless design.doc_types.key?("chapter")
-      (BookDesignFile::Exporter::DOC_TYPES - design.doc_types.keys).each { @warnings << "#{it}: #{t('no_design')}" }
+      # A missing chapter is the error above, not also a warning.
+      (BookDesignFile::Exporter::DOC_TYPES - design.doc_types.keys - %w[chapter]).each { @warnings << "#{it}: #{t('no_design')}" }
       check_fonts(design)
       @sizes = BD::Resolver.offered_sizes(design)
       materializers = @sizes.to_h { [ it, materialize(design, it) ] }.compact
-      @grid = materializers.empty? ? {} : @layout.call(materializers)
+      @grid = materializers.empty? ? {} : @layout.call(materializers, font_dir: @font_dir)
       @grid.each { |size, types| types.each { |type, cell| collect(size, type, cell) } }
       result
     end
@@ -55,11 +65,11 @@ module Design
     def t(key, **) = I18n.t("design.publishing.check.#{key}", **)
 
     def written_design
-      BookDesignFile::DesignWriter.new(@theme).design
+      self.class.written(@theme)
     rescue BD::DesignFile::Invalid => e
       @errors.concat(e.problems)
       nil
-    rescue ArgumentError => e # no paper size
+    rescue BookDesignFile::DesignWriter::NoPaperSize => e
       @errors << e.message
       nil
     end

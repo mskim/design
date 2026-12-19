@@ -10,6 +10,9 @@ module Design
     #
     # Not written yet (stage 1b): images (heading backgrounds, logos).
     class DesignWriter
+      # The theme has no paper size, so no default size to write.
+      class NoPaperSize < ArgumentError; end
+
       THEME_FIELDS = %w[base_body_font base_body_font_size base_heading_font].freeze
       MARGINS = { "top" => "top_margin_mm", "bottom" => "bottom_margin_mm", "left" => "left_margin_mm",
                   "right" => "right_margin_mm", "binding" => "binding_margin_mm" }.freeze
@@ -23,7 +26,7 @@ module Design
       # (a draft) is written with DEFAULT_BOOK_TYPES (Check reports the missing declaration).
       def initialize(theme, paper_size: nil, book_types: nil, kind: nil)
         @theme = theme
-        @paper_size = paper_size || theme.default_paper_size or raise ArgumentError, "#{theme.name} has no paper size"
+        @paper_size = paper_size || theme.default_paper_size or raise NoPaperSize, "#{theme.name} has no paper size"
         @book_types = book_types || theme.book_types.presence || DEFAULT_BOOK_TYPES
         @kind = kind || theme.kind
       end
