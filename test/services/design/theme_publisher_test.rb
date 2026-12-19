@@ -50,8 +50,27 @@ class Design::ThemePublisherTest < ActiveSupport::TestCase
     clean_check!
     FileUtils.mkdir_p(Design.published_dir)
     File.write(@theme.published_path, "older")
-    assert_raises(Design::ThemePublisher::NotPublishable) { publisher.publish! }
+    error = assert_raises(Design::ThemePublisher::NotPublishable) { publisher.publish! }
+    assert_equal I18n.t("design.publishing.refusal.file_exists"), error.message, "no design holds the name: the generic refusal"
     assert_equal "older", File.read(@theme.published_path)
+  end
+
+  test "a name another published design holds is refused, naming that design and its owner" do
+    clean_check!
+    publisher.publish!
+    other = Design::ThemeCloneService.new(@theme, user: users(:david)).clone
+    other.update_columns(name: @theme.name) # the same file name, another owner
+    other.update!(book_types: %w[novel], check_result: { "status" => "checked", "errors" => [], "design_sha256" => Design::ThemeCheck.design_sha256(other) })
+    assert_equal @theme.file_basename, other.file_basename
+
+    error = assert_raises(Design::ThemePublisher::NotPublishable) { Design::ThemePublisher.new(other, writer: WRITER).publish! }
+    owner = I18n.t("design.publishing.refusal.system_owner")
+    assert_equal I18n.t("design.publishing.refusal.file_taken", name: @theme.name, owner: owner), error.message
+    assert_includes error.message, "«#{@theme.name}» (#{owner})"
+
+    @theme.update_columns(user_id: users(:david).id)
+    other.update_columns(user_id: nil)
+    assert_includes Design::ThemePublisher.new(other.reload).refusal, "(#{users(:david).name})"
   end
 
   test "the manifest's published_at is the theme's" do
@@ -94,5 +113,43 @@ class Design::ThemePublisherTest < ActiveSupport::TestCase
     refute File.exist?(@theme.published_path)
     refute Design::Theme.find(@theme.id).published?
     assert_empty Dir.children(Design.published_dir)
+  end
+
+  # A commit that fails after the link (the stamp rolled back) must not leave the file published.
+  # Stand-in: the lock's transaction raises once its block (stamp and link) has run.
+  test "a commit that fails after the link leaves no published file" do
+    clean_check!
+    def @theme.with_lock(*)
+      super { yield; raise ActiveRecord::StatementInvalid, "commit failed" }
+    end
+    assert_raises(ActiveRecord::StatementInvalid) { publisher.publish! }
+    refute Design::Theme.find(@theme.id).published?
+    refute File.exist?(@theme.published_path)
+    assert_empty Dir.children(Design.published_dir)
+  end
+
+  # File.link stubbed for one block; restored however it ends.
+  def with_link_raising(error)
+    File.singleton_class.alias_method(:__test_link, :link)
+    File.singleton_class.define_method(:link) { |*| raise error }
+    yield
+  ensure
+    File.singleton_class.alias_method(:link, :__test_link)
+    File.singleton_class.remove_method(:__test_link)
+  end
+
+  test "a folder that can't hold a hard link refuses the publish, and rolls the stamp back" do
+    clean_check!
+    error = with_link_raising(Errno::ENOTSUP) { assert_raises(Design::ThemePublisher::NotPublishable) { publisher.publish! } }
+    assert_match(/#{Regexp.escape(I18n.t("design.publishing.refusal.cannot_link", error: ""))}/, error.message)
+    refute Design::Theme.find(@theme.id).published?
+    refute File.exist?(@theme.published_path)
+  end
+
+  test "a file of the name that appears just before the link is the name refusal" do
+    clean_check!
+    error = with_link_raising(Errno::EEXIST) { assert_raises(Design::ThemePublisher::NotPublishable) { publisher.publish! } }
+    assert_equal I18n.t("design.publishing.refusal.file_exists"), error.message
+    refute Design::Theme.find(@theme.id).published?
   end
 end

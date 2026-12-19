@@ -314,9 +314,10 @@ class Design::BookDesignFileTest < ActiveSupport::TestCase
 
   test "a v6 file whose book types misfit its own size is refused, and nothing is left behind" do
     source = Design::BookDesignFile.import(LEGACY)
-    assert_raises(ActiveRecord::RecordInvalid) do
+    error = assert_raises(Design::BookDesignFile::Error) do
       Design::BookDesignFile.import(write_v6("Misfit", v6_design(source, book_types: %w[picture_book])), font_dir: false)
     end
+    assert_match(/picture_book/, error.message)
     assert_not Design::Theme.exists?(name: "Misfit")
   end
 
@@ -325,9 +326,10 @@ class Design::BookDesignFileTest < ActiveSupport::TestCase
     landscape = v6_design(source, default_size: "297x210", book_types: %w[picture_book])
     draft = Design::BookDesignFile.import(write_v6("Picture", landscape), font_dir: false)
 
-    assert_raises(ActiveRecord::RecordInvalid) do
+    error = assert_raises(Design::BookDesignFile::Error) do
       Design::BookDesignFile.import(write_v6("Picture", v6_design(source, book_types: %w[picture_book])), font_dir: false)
     end
+    assert_match(/picture_book/, error.message)
     assert_equal [ %w[picture_book], [ 297.0, 210.0 ] ], [ draft.reload.book_types, size_of(draft) ]
   end
 

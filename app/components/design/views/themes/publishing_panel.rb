@@ -6,8 +6,6 @@ module Design
       # Copy to new draft. While a check or publish runs (Theme#check_running?, #publish_running?:
       # not one gone stale), the page reloads itself (the design--reload controller).
       class PublishingPanel < Design::Views::Base
-        RUNNING = %w[queued checking].freeze
-
         def initialize(theme:)
           @theme = theme
           @result = theme.check_result || {}
@@ -59,9 +57,9 @@ module Design
           status = @result["status"]
           return p(class: "text-sm text-slate-500", data: { check_status: "none" }) { t("not_checked") } unless status
 
-          if RUNNING.include?(status) && !@theme.check_running?
+          if Design::Theme::RUNNING_STATUSES.include?(status) && !@theme.check_running?
             p(class: "text-sm text-amber-700", data: { check_status: "stalled" }) { t("stalled") }
-          elsif RUNNING.include?(status)
+          elsif Design::Theme::RUNNING_STATUSES.include?(status)
             p(class: "text-sm text-slate-600", data: { check_status: "running" }) { t("checking") }
           elsif status == "failed"
             p(class: "text-sm text-red-700", data: { check_status: "failed" }) { "#{t('check_failed')}: #{@result['error']}" }

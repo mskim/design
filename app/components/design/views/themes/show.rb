@@ -43,8 +43,9 @@ module Design
             end
             div(class: "flex items-center gap-3") do
               # Cloning is the read-only consumer's path to editing; an authoring host
-              # edits system themes in place, so no clone button when already editable.
-              clone_button if @theme.system? && !@theme.editable_by?(Design.current_user)
+              # edits system themes in place, so no clone button when already editable. A
+              # published design's way on is the publishing panel's Copy to new draft.
+              clone_button if @theme.system? && !@theme.published? && !@theme.editable_by?(Design.current_user)
               if @theme.editable_by?(Design.current_user)
                 a(href: helpers.edit_theme_path(@theme)) do
                   RubyUI::Button(variant: :primary) { I18n.t("design.themes.edit_theme_button") }

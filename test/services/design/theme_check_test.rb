@@ -49,6 +49,12 @@ class Design::ThemeCheckTest < ActiveSupport::TestCase
     assert_includes check["errors"], I18n.t("design.publishing.check.no_book_types")
   end
 
+  # Book types are validated only when they change: a size changed under them is Check's to catch.
+  test "book types that misfit the design's page are an error" do
+    @theme.update_column(:book_types, %w[novel picture_book])
+    assert_includes check["errors"], I18n.t("design.publishing.book_types_misfit", types: "picture_book", size: @theme.size_key)
+  end
+
   test "a font the font folder lacks is a warning (layout falls back, spec §5.3); so is no font folder" do
     gone = Dir[File.join(@fonts, "*")].min
     FileUtils.rm(gone)

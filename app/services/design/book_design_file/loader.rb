@@ -57,7 +57,7 @@ module Design
           theme = upsert_theme
           reset_children(theme)
           theme_attributes ? apply_theme(theme) : derive_theme(theme)
-          theme.update!(reader.theme_columns) if reader
+          apply_design_columns(theme) if reader
           Design::ThemeStyleSeeder.call(theme)
           Design::ParagraphStyleNormalizer.compact!(theme)
           theme
@@ -69,6 +69,14 @@ module Design
       end
 
       private
+
+      # design.yml's own columns (book types among them, checked against the size just written):
+      # a refusal is BookDesignFile::Error, the one error callers rescue, and rolls the load back.
+      def apply_design_columns(theme)
+        theme.update!(reader.theme_columns)
+      rescue ActiveRecord::RecordInvalid => e
+        raise Error, e.record.errors.full_messages.to_sentence
+      end
 
       # The rows to apply: a v6 package's design.yml (DesignReader), else the exporter's rows in
       # the manifest (Exporter#theme_attributes), or nil (derive from the inner book).

@@ -171,6 +171,8 @@ class Design::ThemePublishingFlowTest < ActionDispatch::IntegrationTest
     assert_redirected_to "/design/themes/#{@theme.id}"
     perform_enqueued_jobs
     assert_equal "checked", @theme.reload.check_result["status"]
+    assert_includes @theme.check_result["errors"], I18n.t("design.publishing.book_types_misfit", types: "picture_book", size: @theme.size_key)
+    refute Design::ThemePublisher.new(@theme).publishable?
   end
 
   test "a job that ends after the design was published leaves it alone" do
@@ -179,6 +181,20 @@ class Design::ThemePublishingFlowTest < ActionDispatch::IntegrationTest
     Design::ThemePublishJob.perform_now(@theme)
     Design::ThemeCheckJob.perform_now(@theme)
     assert_equal({ "status" => "checked", "publishing" => true }, @theme.reload.check_result)
+  end
+
+  # Like ThemeCheckJob's writes: under the row lock, on the row as it is then (a race can't be
+  # staged here, so the test records where the write happens).
+  test "a failed publish's error is written under the theme's lock" do
+    @theme.update_columns(check_result: { "publishing" => true, "queued_at" => Time.current.iso8601 })
+    locked = false
+    writes = []
+    @theme.define_singleton_method(:with_lock) { |*args, &block| locked = true; super(*args, &block).tap { locked = false } }
+    @theme.define_singleton_method(:update_columns) { |*args, **kw| writes << locked; super(*args, **kw) }
+    Design::ThemePublishJob.perform_now(@theme)
+    assert_equal [ true ], writes
+    result = @theme.reload.check_result
+    assert_equal [ false, I18n.t("design.publishing.refusal.not_checked") ], result.values_at("publishing", "publish_error")
   end
 
   def publish_with_stand_in!
@@ -208,6 +224,34 @@ class Design::ThemePublishingFlowTest < ActionDispatch::IntegrationTest
     assert copy.draft?
     assert_nil copy.check_result
     assert @theme.reload.published?
+  end
+
+  test "only a published design is copied to a new draft" do
+    assert_no_difference -> { Design::Theme.count } do
+      post "/design/themes/#{@theme.id}/draft_copy"
+    end
+    assert_response :not_found
+  end
+
+  test "a draft copy on a host that doesn't author system designs is the designer's" do
+    Design.config.authoring = false
+    publish_with_stand_in!
+    assert @theme.reload.system?
+    post "/design/themes/#{@theme.id}/draft_copy"
+    copy = Design::Theme.order(:id).last
+    assert_redirected_to "/design/themes/#{copy.id}"
+    assert_equal users(:david).id, copy.user_id
+  end
+
+  test "a published design's page offers Copy to new draft, not the header's clone" do
+    Design.config.authoring = false
+    get "/design/themes/#{@theme.id}"
+    assert_select "form[action$='/clone']", 1, "a read-only system draft is cloned from the header"
+
+    publish_with_stand_in!
+    get "/design/themes/#{@theme.id}"
+    assert_select "form[action$='/clone']", count: 0
+    assert_select "form[action$='/draft_copy'] button", text: I18n.t("design.publishing.copy_to_draft")
   end
 
   test "a published design's page is read-only: no editor links" do

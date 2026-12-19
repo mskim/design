@@ -72,8 +72,10 @@ module Design
     # taken as stuck, its job gone: the page stops reloading itself and Publish is offered again.
     # (Check is always offered: it replaces check_result, so it also clears a stuck publish.)
     RUN_STALE_AFTER = 15.minutes
+    # check_result statuses while Check runs (fresh or stale).
+    RUNNING_STATUSES = %w[queued checking].freeze
 
-    def check_running? = %w[queued checking].include?(check_result&.dig("status")) && run_fresh?
+    def check_running? = RUNNING_STATUSES.include?(check_result&.dig("status")) && run_fresh?
 
     def publish_running? = check_result&.dig("publishing").present? && run_fresh?
 
@@ -92,6 +94,16 @@ module Design
       ps = default_paper_size or return
       require "designcraft_rb"
       DesignCraftRb::BookDesign::HouseRules.size_key(ps.width_mm, ps.height_mm)
+    end
+
+    # The book types whose suggested size has another orientation than the default size's (a
+    # design is one kind of page, spec §3); [] without a size. The validation runs only when the
+    # book types change, so Check reports these too: a size can change under them.
+    def book_type_misfits
+      key = (size_key if persisted?) or return []
+      (Array(book_types) & BOOK_TYPE_SIZES.keys).reject do |type|
+        DesignCraftRb::BookDesign::HouseRules.same_orientation?(BOOK_TYPE_SIZES[type], key)
+      end
     end
 
     # Where this theme's .db is exported: system themes at the root, custom themes
@@ -162,11 +174,8 @@ module Design
       types = Array(book_types)
       unknown = types - BOOK_TYPE_SIZES.keys
       errors.add(:book_types, I18n.t("design.publishing.unknown_book_types", types: unknown.join(", "))) if unknown.any?
-      key = (size_key if persisted?) or return
-      misfit = (types & BOOK_TYPE_SIZES.keys).reject do |type|
-        DesignCraftRb::BookDesign::HouseRules.same_orientation?(BOOK_TYPE_SIZES[type], key)
-      end
-      errors.add(:book_types, I18n.t("design.publishing.book_types_misfit", types: misfit.join(", "), size: key)) if misfit.any?
+      misfit = book_type_misfits
+      errors.add(:book_types, I18n.t("design.publishing.book_types_misfit", types: misfit.join(", "), size: size_key)) if misfit.any?
     end
 
     # D2: once published, nothing changes (Publish itself moves a draft to published).

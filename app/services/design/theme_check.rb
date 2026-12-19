@@ -49,6 +49,7 @@ module Design
 
       @warnings.concat(design.warnings)
       @errors << t("no_book_types") if @theme.book_types.blank?
+      check_book_types
       @errors << t("no_chapter") unless design.doc_types.key?("chapter")
       # A missing chapter is the error above, not also a warning.
       (BookDesignFile::Exporter::DOC_TYPES - design.doc_types.keys - %w[chapter]).each { @warnings << "#{it}: #{t('no_design')}" }
@@ -72,6 +73,13 @@ module Design
     rescue BookDesignFile::DesignWriter::NoPaperSize => e
       @errors << e.message
       nil
+    end
+
+    # The book types are validated only when they change: a size changed (or imported, or
+    # copied) under them can leave some that misfit the page.
+    def check_book_types
+      misfit = @theme.book_type_misfits
+      @errors << I18n.t("design.publishing.book_types_misfit", types: misfit.join(", "), size: @theme.size_key) if misfit.any?
     end
 
     # A font is a file in the font folder named after it (DesignCraft's font names). A missing

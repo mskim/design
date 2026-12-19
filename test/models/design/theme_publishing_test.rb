@@ -79,6 +79,15 @@ class Design::ThemePublishingTest < ActiveSupport::TestCase
     refute theme.update(book_types: %w[picture_book essay])
   end
 
+  test "the book types that misfit the design's page are named; none without a page" do
+    theme = theme_at(152, 225)
+    theme.update_column(:book_types, %w[novel picture_book]) # a size changed under them
+    assert_equal %w[picture_book], theme.book_type_misfits
+    theme.paper_sizes.first.update!(width_mm: 297, height_mm: 210)
+    assert_equal %w[novel], theme.reload.book_type_misfits
+    assert_equal [], Design::Theme.create!(name: "Sizeless", locale: "ko", book_types: %w[picture_book]).book_type_misfits
+  end
+
   test "the published file is named after the theme in the published folder" do
     theme = Design::Theme.create!(name: "Classic", locale: "ko")
     assert_equal File.join(Design.published_dir, "classic-ko.book_design"), theme.published_path
