@@ -6,14 +6,16 @@ require "designcraft_rb"
 class Design::DesignFileRoundTripTest < ActiveSupport::TestCase
   BD = DesignCraftRb::BookDesign
   LEGACY = Rails.root.join("test/fixtures/files/sample.book_design")
-  # Cover panels and wings render through their own paths (stage 1c).
-  SKIPPED = Design::DocumentDesign::COVER_PANEL_TYPES + %w[document_cover]
 
   # The rows PreviewService writes, styles by name. documents.paper_size is the size's label
   # (size_name, "신국판" or "152mmx225mm"), which the file doesn't carry and layout doesn't read.
-  def preview_rows(document_design, paper_size)
+  # `work_dir` is where wing placeholder images are written; both runs share one so the paths
+  # recorded in the rows compare equal.
+  def preview_rows(document_design, paper_size, work_dir)
     out = DesignCraftRb::UnitRows.new
-    Design::PreviewService.new(document_design, paper_size: paper_size).send(:populate_database, out)
+    service = Design::PreviewService.new(document_design, paper_size: paper_size)
+    service.instance_variable_set(:@work_dir, work_dir)
+    service.send(:populate_database, out)
     rows = out.rows
     rows["paragraph_styles"] = rows["paragraph_styles"].sort_by { it["name"] }
     rows["documents"] = rows["documents"].map { it.except("paper_size") }
@@ -26,13 +28,15 @@ class Design::DesignFileRoundTripTest < ActiveSupport::TestCase
     resolved = BD::Resolver.new(BD::DesignFile.parse(yaml)).call
     m = Design::BookDesignFile::Materializer.new(resolved, name: theme.name, locale: theme.locale)
 
-    checked = ps.document_designs.reject { SKIPPED.include?(it.doc_type) }
+    checked = ps.document_designs.to_a
     assert checked.any?
-    checked.each do |dd|
-      expected = preview_rows(dd, ps)
-      actual = preview_rows(m.document_design(dd.doc_type), m.paper_size)
-      %w[documents master_page paragraph_styles paragraphs header_footer_slots toc_items].each do |table|
-        assert_equal expected[table], actual[table], "#{dd.doc_type}: #{table}"
+    Dir.mktmpdir do |work|
+      checked.each do |dd|
+        expected = preview_rows(dd, ps, work)
+        actual = preview_rows(m.document_design(dd.doc_type), m.paper_size, work)
+        %w[documents master_page paragraph_styles paragraphs header_footer_slots toc_items].each do |table|
+          assert_equal expected[table], actual[table], "#{dd.doc_type}: #{table}"
+        end
       end
     end
   end
@@ -45,7 +49,8 @@ class Design::DesignFileRoundTripTest < ActiveSupport::TestCase
     theme = Design::Theme.create!(name: "RT #{SecureRandom.hex(3)}", locale: "ko", base_body_font: "NotoSerifKR-Regular",
                                   base_body_font_size: 10, base_heading_font: "NotoSansKR-Bold")
     ps = theme.paper_sizes.create!(size_name: "152mmx225mm", local_name: "신국판", width_mm: 152, height_mm: 225)
-    (Design::DocumentDesign::SINGLE_PAGE_TYPES + Design::DocumentDesign::MULTI_PAGE_TYPES - SKIPPED).each do |doc_type|
+    (Design::DocumentDesign::SINGLE_PAGE_TYPES + Design::DocumentDesign::MULTI_PAGE_TYPES +
+                 Design::DocumentDesign::COVER_PANEL_TYPES + %w[document_cover]).each do |doc_type|
       ps.document_designs.find_or_create_by!(doc_type: doc_type)
     end
     assert_round_trip(theme)
