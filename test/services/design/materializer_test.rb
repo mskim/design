@@ -85,4 +85,19 @@ class Design::MaterializerTest < ActiveSupport::TestCase
     2.times { assert_raises(RuntimeError) { m.paper_size } }
     assert_equal 2, calls
   end
+
+  test "fields the records have no column for are reported as warnings, and the design still materializes" do
+    design = Marshal.load(Marshal.dump(DESIGN))
+    design["styles"]["body"]["font_sise"] = 10
+    design["table_styles"]["grid"]["bar"] = 1
+    design["doc_types"]["chapter"]["layout"]["foo"] = 1
+    resolved = BD::Resolver.new(BD::DesignFile.new(design), size: "152x225").call
+    m = Design::BookDesignFile::Materializer.new(resolved, name: "M", locale: "ko")
+
+    assert_equal "chapter", m.document_design("chapter").doc_type
+    assert_includes m.warnings, "chapter layout: unknown field foo"
+    assert_includes m.warnings, "chapter styles.body: unknown field font_sise"
+    assert_includes m.warnings, "table_styles.grid: unknown field bar"
+    assert_empty materialize.warnings
+  end
 end

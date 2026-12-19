@@ -12,6 +12,14 @@ module Design
     #
     #   m = Design::BookDesignFile::Materializer.new(resolved, name: theme.name, locale: theme.locale)
     #   Design::PreviewService.new(m.document_design("chapter"), paper_size: m.paper_size)
+    #
+    # Fields the records have no column for are not applied; each is reported in #warnings (with
+    # the resolved design's own warnings), so a typo like `font_sise` is not silent.
+    #
+    # Preview cache caveat: PreviewService caches under `tmp/previews/dd_#{id}` with a fingerprint
+    # of ids, updated_at and counts. All of those are nil or 0 for unsaved records, so every
+    # materialized design of a doc type would share one cache entry. A caller that renders
+    # materialized previews (stage 1c) must give them their own key (size + design.yml sha256) first.
     class Materializer
       THEME_FIELDS = %w[base_body_font base_body_font_size base_heading_font].freeze
       MARGINS = { "top" => :top_margin_mm, "bottom" => :bottom_margin_mm, "left" => :left_margin_mm,
@@ -28,6 +36,7 @@ module Design
 
       def initialize(resolved, name:, locale:)
         @resolved = resolved
+        @dropped = []
         @name = name
         @locale = locale
       end
@@ -40,13 +49,18 @@ module Design
 
       def document_design(doc_type) = build && @designs.fetch(doc_type)
 
+      # The resolved design's warnings, then each field dropped for want of a column.
+      def warnings = build && (@resolved.warnings + @dropped).uniq
+
       private
 
       def build
         return true if @designs
 
+        @dropped.clear
+
         theme = Design::Theme.new({ name: @name, locale: @locale }.merge(@resolved.theme.slice(*THEME_FIELDS)))
-        @resolved.table_styles.each { |name, fields| theme.table_styles.build(name: name, **columns(Design::TableStyle, fields, table_columns)) }
+        @resolved.table_styles.each { |name, fields| theme.table_styles.build(name: name, **columns(fields, table_columns, "table_styles.#{name}")) }
         paper_size = theme.paper_sizes.build(paper_size_attributes)
         paper_size.theme = theme
         designs = @resolved.doc_types.to_h { [ it, build_design(it, theme, paper_size) ] }
@@ -64,11 +78,11 @@ module Design
       end
 
       def build_design(doc_type, theme, paper_size)
-        dd = paper_size.document_designs.build(doc_type: doc_type, **columns(Design::DocumentDesign, @resolved.layout(doc_type), layout_columns))
+        dd = paper_size.document_designs.build(doc_type: doc_type, **columns(@resolved.layout(doc_type), layout_columns, "#{doc_type} layout"))
         dd.paper_size = paper_size
         dd.extend(Built)
         dd.materialized_theme = theme
-        @resolved.styles(doc_type).each { |name, fields| dd.paragraph_styles.build(name: name, **columns(Design::ParagraphStyle, fields, style_columns)) }
+        @resolved.styles(doc_type).each { |name, fields| dd.paragraph_styles.build(name: name, **columns(fields, style_columns, "#{doc_type} styles.#{name}")) }
         @resolved.heading_elements(doc_type).each_with_index do |element, i|
           dd.heading_elements.build(element_type: element["element_type"], style_name: element["style_name"], position: i + 1)
         end
@@ -81,7 +95,7 @@ module Design
         return unless Design::TableStyle.column_names.include?("doc_type")
 
         (@resolved.table_styles(doc_type).to_a - @resolved.table_styles.to_a).each do |name, fields|
-          theme.table_styles.build(name: name, doc_type: doc_type, **columns(Design::TableStyle, fields, table_columns))
+          theme.table_styles.build(name: name, doc_type: doc_type, **columns(fields, table_columns, "#{doc_type} table_styles.#{name}"))
         end
       end
 
@@ -94,7 +108,11 @@ module Design
 
       # The fields a file may set: `allowed` (the inverse of what DesignWriter writes) that the
       # model has columns for. Linkage and identity keys, and unknown keys from a newer file, are skipped.
-      def columns(_model, fields, allowed) = fields.slice(*allowed).transform_keys(&:to_sym)
+      # Dropped keys are noted in @dropped as "<where>: unknown field <key>".
+      def columns(fields, allowed, where)
+        @dropped.concat((fields.keys - allowed).map { "#{where}: unknown field #{it}" })
+        fields.slice(*allowed).transform_keys(&:to_sym)
+      end
     end
   end
 end

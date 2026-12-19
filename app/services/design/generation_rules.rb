@@ -15,7 +15,7 @@ module Design
       binding: 3.0  / 152.0
     }.freeze
 
-    FLOORS = { margin: 5.0, binding: 1.0, body_line_count: 8, heading: 6.0 }.freeze
+    FLOORS = { margin: 5.0, binding: 1.0, heading: 6.0 }.freeze
 
     COVER   = %w[cover_title cover_subtitle cover_author cover_publisher cover_body].freeze
     SENECA  = %w[seneca_title seneca_author seneca_publisher].freeze
