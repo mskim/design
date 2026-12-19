@@ -31,7 +31,7 @@ module Design
     # 기본값 다시 생성 writes and what the Page section's × returns a margin to.
     def generated_value(field)
       field = field.to_s
-      return GenerationRules.body_line_count_for(@paper_size.height_mm) if field == "body_line_count"
+      return GenerationRules.body_line_count_for(@paper_size.width_mm, @paper_size.height_mm) if field == "body_line_count"
       key = MARGIN_RULE_KEYS.fetch(field) { raise ArgumentError, "not a generatable field: #{field}" }
       GenerationRules.margins_for(@paper_size.width_mm, @paper_size.height_mm).fetch(key)
     end

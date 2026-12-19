@@ -69,8 +69,11 @@ module Design
       }
     end
 
-    def body_line_count_for(height_mm)
-      [ (23 + 17 * t_h(height_mm)).round, FLOORS[:body_line_count] ].max  # blc: 신국판 23 → A4 40 (two-anchor)
+    # A new draft's starting line count: designcraft_rb's house table (신국판 23 … A4 40),
+    # interpolated by height between its sizes (spec 2026-12-19 §5.1).
+    def body_line_count_for(width_mm, height_mm)
+      require "designcraft_rb"
+      DesignCraftRb::BookDesign::HouseRules.starting_line_count(width_mm, height_mm)
     end
 
     def heading_scale_for(height_mm) = 0.75 + 0.25 * t_h(height_mm)  # heading scale: 신국판 ×0.75 → A4 ×1.0

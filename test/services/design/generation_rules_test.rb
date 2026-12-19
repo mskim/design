@@ -12,10 +12,11 @@ class Design::GenerationRulesTest < ActiveSupport::TestCase
     assert_equal({ left: 21.4, top: 16.8, right: 21.4, bottom: 26.1, binding: 2.9 }, R.margins_for(148, 210))
   end
 
-  test "body_line_count two-anchor 23..40" do
-    assert_equal 23, R.body_line_count_for(225)
-    assert_equal 40, R.body_line_count_for(297)
-    assert_equal 19, R.body_line_count_for(210)
+  test "body_line_count comes from the house table, interpolated between its sizes" do
+    assert_equal 23, R.body_line_count_for(152, 225)
+    assert_equal 40, R.body_line_count_for(210, 297)
+    assert_equal 21, R.body_line_count_for(148, 210)
+    assert_equal 22, R.body_line_count_for(150, 218)
   end
 
   test "heading scale + scaled_size hit anchors, floor applies" do
@@ -28,7 +29,7 @@ class Design::GenerationRulesTest < ActiveSupport::TestCase
 
   test "out-of-range small size extrapolates with floors (사륙판 128x188)" do
     assert_equal({ left: 18.5, top: 15.0, right: 18.5, bottom: 23.4, binding: 2.5 }, R.margins_for(128, 188))
-    assert_equal 14, R.body_line_count_for(188)
+    assert_equal 19, R.body_line_count_for(128, 188)
   end
 
   test "styles_for is real names; every relevance/scaled name is a known base style" do

@@ -143,7 +143,7 @@ class Design::DefaultGeneratorTest < ActiveSupport::TestCase
       "bottom_margin_mm" => :bottom, "binding_margin_mm" => :binding }.each do |f, k|
       assert_equal m[k], gen.generated_value(f), f
     end
-    assert_equal Design::GenerationRules.body_line_count_for(210), gen.generated_value(:body_line_count)
+    assert_equal Design::GenerationRules.body_line_count_for(148, 210), gen.generated_value(:body_line_count)
     assert_raises(ArgumentError) { gen.generated_value("width_mm") }
     assert_equal m[:left], ps.generated_value("left_margin_mm"), "PaperSize delegates"
   end
