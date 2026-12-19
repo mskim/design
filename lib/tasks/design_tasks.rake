@@ -25,13 +25,25 @@ namespace :design do
 end
 
 namespace :design do
-  desc "Import a curated theme file (book_write themes/<name>.db) over a theme, keeping its id; writes tmp/conversion/<theme>.md"
+  desc "Import a curated theme file (book_write themes/<name>.db) over a draft theme, keeping its id; writes " \
+       "tmp/conversion/<theme>.md (FORCE=1: over a theme of another name)"
   task :import_curated, [ :path, :theme_id ] => :environment do |_, args|
-    theme = Design::Theme.find(args.fetch(:theme_id))
-    report = Design::CuratedThemeImport.new(args.fetch(:path), theme: theme).import!
+    path, id = args.values_at(:path, :theme_id)
+    abort "usage: bin/rails 'design:import_curated[path/to/<name>.db,THEME_ID]' [FORCE=1]" if path.blank? || id.blank?
+    abort "#{path}: no such file" unless File.file?(path)
+    abort "design:import_curated: book_design only (Design.authoring?)" unless Design.authoring?
+    theme = Design::Theme.find_by(id: id) or abort "no theme #{id}"
+    importer = Design::CuratedThemeImport.new(path, theme: theme)
+    problem = importer.mismatch(force: ENV["FORCE"] == "1") and abort problem
+
+    report = importer.import!
     out = Rails.root.join("tmp/conversion/#{theme.file_basename}.md")
     FileUtils.mkdir_p(out.dirname)
     File.write(out, report.to_markdown(theme.name))
-    puts "#{theme.name}: #{report.replaced.size} differences against the replaced rows; #{report.rules.sum { _2.size }} rule changes at #{report.rules.size} sizes → #{out}"
+    replaced = report.replaced ? "#{report.replaced.size} report lines against the replaced rows" : "no #{Design::CuratedThemeImport::SIZE} rows to compare"
+    rules = report.rules_failure ? "size rules failed: #{report.rules_failure}" : "#{report.rules.sum { _2.size }} rule changes at #{report.rules.size} sizes"
+    puts "#{theme.name}: #{replaced}; #{rules} → #{out}"
+  rescue Design::BookDesignFile::Error, ArgumentError => e
+    abort e.message
   end
 end

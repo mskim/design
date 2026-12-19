@@ -8,28 +8,44 @@ module Design
   # rules and are dropped; a doc type's body_line_count equal to the page's goes too). As
   # book_write renders the file, its heading styles are separated first
   # (HeadingStyleSeparation.call_db, on a copy). The import then ends as every import does:
-  # default styles seeded, doc-type rows compacted, the theme's .db exported.
+  # default styles seeded, doc-type rows compacted, the theme's .db exported. It starts clean: a
+  # rules design with no size overrides and no Check run, the file as its source. A published
+  # theme is never imported over (D2).
   #
   #   report = Design::CuratedThemeImport.new("themes/classic-ko.db", theme: Design::Theme.find(7)).import!
   #   report.replaced   # the resolved values at 152x225 that differ from the rows replaced
+  #                     # (nil: the theme had no valid 152x225 design to compare)
   #   report.rules      # { size => the file's values that the new size rules change }
+  #   report.columns_not_imported   # "table.column" the file has and the models lack
   class CuratedThemeImport
     SIZE = "152x225"
     SKIP = %w[id theme_id paper_size_id document_design_id styleable_type styleable_id created_at updated_at].freeze
     THEME_FIELDS = %w[base_body_font base_body_font_size base_heading_font description].freeze
     BD = DesignCraftRb::BookDesign
 
-    Report = Data.define(:replaced, :rules) do
+    Report = Data.define(:replaced, :rules, :columns_not_imported, :rules_failure) do
+      def initialize(replaced:, rules: {}, columns_not_imported: [], rules_failure: nil) = super
+
       def to_markdown(title)
         lines = [ "# #{title}: conversion report", "", "## Against the rows replaced (#{SIZE}, resolved)", "" ]
-        lines.concat(replaced.empty? ? [ "No difference." ] : replaced.map { "- #{it}" })
+        lines.concat(listed(replaced, none: "No difference.") || [ "The theme had no #{SIZE} design to compare (or its rows were invalid)." ])
+        lines.concat([ "", "## Columns not imported", "" ], listed(columns_not_imported, none: "none"))
+        lines.concat([ "", "## Size rules: failed: #{rules_failure}" ]) if rules_failure
         rules.sort.each do |size, diffs|
-          lines.concat([ "", "## #{size}", "", "The file's values → the new size rules.", "" ])
-          lines.concat(diffs.empty? ? [ "No difference." ] : diffs.map { "- #{it}" })
+          lines.concat([ "", "## #{size}", "", "The file's values → the new size rules.", "" ], listed(diffs, none: "No difference."))
         end
         "#{lines.join("\n")}\n"
       end
+
+      private
+
+      def listed(items, none:) = items && (items.empty? ? [ none ] : items.map { "- #{it}" })
     end
+
+    # The file's tables and the models their rows are read into.
+    TABLES = { "themes" => "Design::Theme", "paper_sizes" => "Design::PaperSize", "document_designs" => "Design::DocumentDesign",
+               "paragraph_styles" => "Design::ParagraphStyle", "heading_elements" => "Design::HeadingElement",
+               "table_styles" => "Design::TableStyle" }.freeze
 
     def initialize(path, theme:)
       @path = path.to_s
@@ -37,20 +53,41 @@ module Design
     end
 
     def import!
+      raise BookDesignFile::Error, "#{@theme.name} (#{@theme.locale}) is published; a published design never changes" if @theme.published?
+
       open_file do
         before = current_values
         Design::Theme.transaction do
           reset_children(@theme)
-          @theme.update!(theme_row)
+          @theme.update!(**theme_row, **CLEAN, source_file: File.basename(@path), imported_at: Time.current, check_result: nil, checked_at: nil)
           write_rows(@theme, size_row(SIZE))
           Design::ThemeStyleSeeder.call(@theme)
           Design::ParagraphStyleNormalizer.compact!(@theme)
         end
         @theme.reload
-        Design::ThemeDbExportService.new(@theme).export!
         design = BookDesignFile::DesignWriter.new(@theme).design
-        Report.new(replaced: diff(before, design_values(design, SIZE), doc_types: design.doc_types.keys), rules: rules_report(design))
+        replaced = diff(before, design_values(design, SIZE), doc_types: design.doc_types.keys) if before
+        Design::ThemeDbExportService.new(@theme).export!
+        report = Report.new(replaced: replaced, columns_not_imported: columns_not_imported)
+        begin
+          report.with(rules: rules_report(design))
+        rescue StandardError => e
+          report.with(rules_failure: e.message)
+        end
       end
+    end
+
+    # The file's theme row: {"name", "locale"}.
+    def file_theme = open_file { rows("SELECT name, locale FROM themes LIMIT 1").first.slice("name", "locale") }
+
+    # Why the file is not this theme's, or nil: another locale, or (unless force) another name
+    # (parameterized; NFC where a name has no ASCII to parameterize).
+    def mismatch(force: false)
+      file = file_theme
+      return "#{@path} is #{file["locale"]}; #{@theme.name} is #{@theme.locale}" if file["locale"] != @theme.locale
+      return if force || name_key(file["name"]) == name_key(@theme.name)
+
+      "#{@path} is #{file["name"].inspect}, not #{@theme.name.inspect} (FORCE=1 imports it anyway)"
     end
 
     # The file's values at `size`, resolved: its rows for that size written into a scratch theme
@@ -59,7 +96,7 @@ module Design
       open_file do
         values = nil
         Design::Theme.transaction(requires_new: true) do
-          scratch = Design::Theme.create!(name: "curated #{SecureRandom.hex(4)}", locale: @theme.locale, **theme_row.symbolize_keys)
+          scratch = Design::Theme.create!(name: "curated #{SecureRandom.hex(4)}", locale: @theme.locale, **theme_row.symbolize_keys, **CLEAN)
           reset_children(scratch)
           write_rows(scratch, size_row(size))
           Design::ThemeStyleSeeder.call(scratch)
@@ -86,6 +123,14 @@ module Design
 
     private
 
+    # A converted design: rules, no size overrides (the ones kept were keyed to the rows replaced).
+    CLEAN = { kind: "rules", size_overrides: {} }.freeze
+
+    def name_key(name)
+      name = name.to_s.unicode_normalize(:nfc)
+      name.parameterize.presence || name
+    end
+
     def open_file
       return yield if @db
 
@@ -103,18 +148,28 @@ module Design
 
     def rows(sql, *binds) = @db.execute(sql, binds)
 
-    def theme_row = rows("SELECT * FROM themes LIMIT 1").first.slice(*THEME_FIELDS)
+    # A NULL in the file keeps the theme's value (its description).
+    def theme_row = rows("SELECT * FROM themes LIMIT 1").first.slice(*THEME_FIELDS).compact
 
     def size_row(key)
       rows("SELECT * FROM paper_sizes ORDER BY id").find { BD::HouseRules.size_key(it["width_mm"], it["height_mm"]) == key } or
-        raise ArgumentError, "#{@path}: no #{key} size"
+        raise BookDesignFile::Error, "#{@path}: no #{key} size"
     end
 
+    # The theme's 152x225 design resolved, or nil: it has none, or its rows are invalid.
     def current_values
-      ps = @theme.paper_sizes.detect { BD::HouseRules.size_key(it.width_mm, it.height_mm) == SIZE } or return {}
+      ps = @theme.paper_sizes.detect { BD::HouseRules.size_key(it.width_mm, it.height_mm) == SIZE } or return
       design_values(BookDesignFile::DesignWriter.new(@theme, paper_size: ps).design, SIZE)
     rescue BD::DesignFile::Invalid, BookDesignFile::DesignWriter::NoPaperSize
-      {}
+      nil
+    end
+
+    # "table.column" for each column of the file's tables that is neither a model column nor SKIP.
+    def columns_not_imported
+      TABLES.flat_map do |table, model|
+        names = model.constantize.column_names
+        rows("PRAGMA table_info(#{table})").map { it["name"] }.reject { names.include?(it) || SKIP.include?(it) }.map { "#{table}.#{it}" }
+      end
     end
 
     def reset_children(theme)
@@ -161,7 +216,7 @@ module Design
     def diff(before, after, doc_types: [])
       changes = (before.keys | after.keys).sort.filter_map do |key|
         a, b = before[key], after[key]
-        [ key, "#{show(a)} → #{show(b)}" ] unless same?(a, b)
+        [ key, "#{show(a, b)} → #{show(b, a)}" ] unless same?(a, b)
       end
       shared = changes.filter_map { |key, change| (type, rest = key.split(".", 2)) && doc_types.include?(type) && [ type, rest, change ] }
                       .group_by { |_type, rest, change| [ rest, change ] }
@@ -180,11 +235,15 @@ module Design
 
     def same?(a, b) = a.is_a?(Numeric) && b.is_a?(Numeric) ? (a.to_f - b.to_f).abs < 0.001 : a == b
 
-    def show(value)
+    # Two decimals, or three where the other number rounds to the same two (not "18 → 18").
+    def show(value, other = nil)
       return "—" if value.nil?
-      return value.to_f.round(2).to_s.sub(/\.0\z/, "") if value.is_a?(Numeric)
+      return value.to_s unless value.is_a?(Numeric)
 
-      value.to_s
+      places = other.is_a?(Numeric) && number(value, 2) == number(other, 2) ? 3 : 2
+      number(value, places)
     end
+
+    def number(value, places) = value.to_f.round(places).to_s.sub(/\.0\z/, "")
   end
 end
