@@ -23,11 +23,28 @@ module Design
       require "designcraft_rb"
       DesignCraftRb::BookDesign::Package.open(path) { Loader.new(it, create_only: create_only, **options).load! }
     rescue DesignCraftRb::BookDesign::Package::Legacy
-      Design::ThemeImportService.new(path.to_s).import!
+      begin
+        Design::ThemeImportService.new(path.to_s).import!
+      rescue Design::ThemeImportService::PublishedTheme => e
+        raise Error, e.message # one error for a published design, whichever the format
+      end
     end
 
     # A theme's size (default its first) written to the folder `to`; the file's path.
     def export(theme, to:, **options) = Exporter.new(theme, **options).export!(to)
+
+    # A size within SIZE_TOLERANCE_MM of a PaperSize::STANDARD_SIZES entry takes its names.
+    SIZE_TOLERANCE_MM = 0.5
+
+    # size_name ("152mmx225mm") and local_name, the name book_write finds a book's size by: a
+    # standard size's ("신국판") within SIZE_TOLERANCE_MM, else its mm ("148.2x209.9").
+    def size_names(width, height)
+      standard = Design::PaperSize::STANDARD_SIZES.find do |s|
+        (width - s[:width_mm]).abs <= SIZE_TOLERANCE_MM && (height - s[:height_mm]).abs <= SIZE_TOLERANCE_MM
+      end
+      w, h = (standard ? standard.values_at(:width_mm, :height_mm) : [ width, height ]).map { format("%g", it) }
+      { size_name: "#{w}mmx#{h}mm", local_name: standard&.dig(:local_name) || "#{w}x#{h}" }
+    end
 
     # [width, height] in mm (to 0.1) of a document.json's pages: a design's size.
     def page_size_mm(document)

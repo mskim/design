@@ -2,8 +2,8 @@ module Design
   module BookDesignFile
     # A .book_design package (DesignCraftRb::BookDesign::Package, open) read into a single-size
     # Design::Theme, the model the studio edits and renders read (spec 2026-10-29). Name and
-    # locale are the package's (its file name's) unless name:/locale: are given; the size is the
-    # inner book's pages'.
+    # locale are the package's (its file name's) unless name:/locale: are given; the size is
+    # design.yml's default_size for a v6 package, else the inner book's pages'.
     #
     # With the exporter's `theme` in the manifest, the theme's rows are applied as
     # ThemeImportService imports a SQLite file: base styles, the size, its document designs
@@ -14,7 +14,8 @@ module Design
     # (manifest `styles`), every doc type from the defaults (PaperSizeSeeder).
     #
     # A v6 package's design.yml (DesignReader) gives the rows and the theme's kind, book types and
-    # size overrides; its inner book is not read.
+    # size overrides; its inner book is not read. The theme's columns are set once its size is
+    # the file's, so its book types are checked against that size (Theme#book_types_fit).
     #
     # Either way it ends as an import does: default table and cell styles seeded, doc-type
     # rows compacted, the theme's .db exported. A system theme of the same name (NFC) and
@@ -32,9 +33,6 @@ module Design
       # box's `title`, and h1 is no style (it only divides documents in an import).
       HEADING_ROLES = %w[title h2].freeze
       NOT_ROLES = %w[h1].freeze
-      # A derived size within SIZE_TOLERANCE_MM of a PaperSize::STANDARD_SIZES entry takes its
-      # local_name (the name book_write finds a book's size by); else it is named by its mm.
-      SIZE_TOLERANCE_MM = 0.5
       # designcraft_rb's (doc_processor_rb's) default body line height, pt.
       DEFAULT_LEADING = 22.0
       MM = 25.4 / 72
@@ -59,6 +57,7 @@ module Design
           theme = upsert_theme
           reset_children(theme)
           theme_attributes ? apply_theme(theme) : derive_theme(theme)
+          theme.update!(reader.theme_columns) if reader
           Design::ThemeStyleSeeder.call(theme)
           Design::ParagraphStyleNormalizer.compact!(theme)
           theme
@@ -89,8 +88,10 @@ module Design
         raise Error, "#{name} (#{locale}) is published; a published design never changes — import it under another name" if theme&.published?
 
         theme ||= Design::Theme.system_themes.new(locale: locale)
-        theme.assign_attributes(name: name, imported_at: Time.current, source_file: File.basename(@package.path), **theme_row,
-                                **(reader&.theme_columns || {}).symbolize_keys)
+        theme.assign_attributes(name: name, imported_at: Time.current, source_file: File.basename(@package.path), **theme_row)
+        # The file's book types are set after its size (load!); cleared here, they are a change
+        # then, and checked against the new size even where they equal the ones kept.
+        theme.book_types = [] if reader
         theme.save!
         theme
       end
@@ -130,7 +131,8 @@ module Design
         table_rows(theme_attributes["table_styles"]).each { theme.table_styles.create!(it) }
       end
 
-      # At the inner book's size; the file's override marks, not the ones an explicit creation
+      # At the file's size (page_size_mm: design.yml's default_size, else the inner book's); the
+      # file's override marks, not the ones an explicit creation
       # sets (PaperSize#capture_explicit_overrides marks every field given).
       def create_paper_size(theme, source)
         width, height = page_size_mm
@@ -219,23 +221,13 @@ module Design
         width, height = page_size_mm
         margins = body_margins.transform_values { (it * MM).round(2) }
         text_height = (height / MM) - body_margins[:top] - body_margins[:bottom]
-        { **size_names(width, height),
+        { **BookDesignFile.size_names(width, height),
           width_mm: width, height_mm: height,
           top_margin_mm: margins[:top], bottom_margin_mm: margins[:bottom],
           left_margin_mm: margins[:inside], right_margin_mm: margins[:outside], binding_margin_mm: 0,
           # Rounded down, so a body line is never shorter than the book's leading (at 1e-6: a
           # text area of exactly 23 lines can divide to 22.9999…).
           body_line_count: [ (text_height / body_leading).round(6).floor, 1 ].max }
-      end
-
-      # size_name ("152mmx225mm") and local_name, the name book_write finds a book's size by:
-      # a standard size's ("신국판") within SIZE_TOLERANCE_MM, else its mm ("148.2x209.9").
-      def size_names(width, height)
-        standard = Design::PaperSize::STANDARD_SIZES.find do |s|
-          (width - s[:width_mm]).abs <= SIZE_TOLERANCE_MM && (height - s[:height_mm]).abs <= SIZE_TOLERANCE_MM
-        end
-        w, h = (standard ? standard.values_at(:width_mm, :height_mm) : [ width, height ]).map { format("%g", it) }
-        { size_name: "#{w}mmx#{h}mm", local_name: standard&.dig(:local_name) || "#{w}x#{h}" }
       end
 
       # The body's leading: its style's, else the book's baseline grid, else DEFAULT_LEADING.

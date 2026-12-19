@@ -59,6 +59,26 @@ class Design::ThemePublishingTest < ActiveSupport::TestCase
     assert_includes theme.errors.full_messages.join, I18n.t("design.publishing.final")
   end
 
+  test "a published design can't be moved back to draft" do
+    theme = theme_at(152, 225, book_types: %w[novel])
+    theme.update!(state: "published", published_at: Time.current, design_sha256: "abc")
+    refute theme.update(state: "draft")
+    assert theme.reload.published?
+  end
+
+  test "a new theme with no paper size yet takes any of book_write's book types" do
+    theme = Design::Theme.new(name: "Picture", locale: "ko", book_types: %w[picture_book])
+    assert theme.save, theme.errors.full_messages.to_sentence
+    assert theme.update(book_types: %w[picture_book novel]), "no page to misfit"
+  end
+
+  test "book types are checked only when they change: an unrelated save never fails on them" do
+    theme = theme_at(152, 225)
+    theme.update_column(:book_types, %w[picture_book]) # say, a size changed under them
+    assert theme.update(name: "Renamed"), theme.errors.full_messages.to_sentence
+    refute theme.update(book_types: %w[picture_book essay])
+  end
+
   test "the published file is named after the theme in the published folder" do
     theme = Design::Theme.create!(name: "Classic", locale: "ko")
     assert_equal File.join(Design.published_dir, "classic-ko.book_design"), theme.published_path

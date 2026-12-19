@@ -295,6 +295,60 @@ class Design::BookDesignFileTest < ActiveSupport::TestCase
     assert_equal Design::BookDesignFile::DesignWriter.new(source).to_h, Design::BookDesignFile::DesignWriter.new(copy).to_h
   end
 
+  def v6_design(source, **changes)
+    DesignCraftRb::BookDesign::DesignFile.new(Design::BookDesignFile::DesignWriter.new(source).to_h.merge(changes.stringify_keys))
+  end
+
+  def size_of(theme) = theme.default_paper_size.then { [ it.width_mm.to_f, it.height_mm.to_f ] }
+
+  test "a v6 file's book types are checked against its own size, not the size it replaces" do
+    source = Design::BookDesignFile.import(LEGACY)
+    draft = Design::BookDesignFile.import(write_v6("Landscape", v6_design(source)), font_dir: false)
+    assert_equal size_of(source), size_of(draft)
+    assert_operator size_of(draft).first, :<, size_of(draft).last, "a portrait draft"
+
+    copy = Design::BookDesignFile.import(write_v6("Landscape", v6_design(source, default_size: "297x210", book_types: %w[picture_book])),
+                                         font_dir: false)
+    assert_equal [ draft.id, %w[picture_book], [ 297.0, 210.0 ] ], [ copy.id, copy.book_types, size_of(copy) ]
+  end
+
+  test "a v6 file whose book types misfit its own size is refused, and nothing is left behind" do
+    source = Design::BookDesignFile.import(LEGACY)
+    assert_raises(ActiveRecord::RecordInvalid) do
+      Design::BookDesignFile.import(write_v6("Misfit", v6_design(source, book_types: %w[picture_book])), font_dir: false)
+    end
+    assert_not Design::Theme.exists?(name: "Misfit")
+  end
+
+  test "re-importing at a size the kept book types misfit is refused; the draft stays as it was" do
+    source = Design::BookDesignFile.import(LEGACY)
+    landscape = v6_design(source, default_size: "297x210", book_types: %w[picture_book])
+    draft = Design::BookDesignFile.import(write_v6("Picture", landscape), font_dir: false)
+
+    assert_raises(ActiveRecord::RecordInvalid) do
+      Design::BookDesignFile.import(write_v6("Picture", v6_design(source, book_types: %w[picture_book])), font_dir: false)
+    end
+    assert_equal [ %w[picture_book], [ 297.0, 210.0 ] ], [ draft.reload.book_types, size_of(draft) ]
+  end
+
+  test "a v6 file's size is design.yml's default_size, not the inner book's" do
+    source = Design::BookDesignFile.import(LEGACY)
+    copy = Design::BookDesignFile.import(write_v6("Smaller", v6_design(source, default_size: "148x210")), font_dir: false)
+    assert_equal [ 148.0, 210.0 ], size_of(copy), "the inner book is 152x225"
+  end
+
+  test "an old SQLite file never overwrites a published design either, with the same error" do
+    Design::BookDesignFile.import(LEGACY).update_columns(state: "published")
+    error = assert_raises(Design::BookDesignFile::Error) { Design::BookDesignFile.import(LEGACY) }
+    assert_match(/published/, error.message)
+  end
+
+  test "sizes are named as book_write finds them: a standard size's name within 0.5 mm, else its mm" do
+    assert_equal({ size_name: "152mmx225mm", local_name: "신국판" }, Design::BookDesignFile.size_names(152.3, 224.8))
+    assert_equal({ size_name: "148.2mmx209.4mm", local_name: "148.2x209.4" }, Design::BookDesignFile.size_names(148.2, 209.4))
+    assert_equal({ size_name: "200mmx200mm", local_name: "200x200" }, Design::BookDesignFile.size_names(200, 200))
+  end
+
   test "a package never overwrites a published design" do
     theme = Design::BookDesignFile.import(write_file("Fixed"), font_dir: false)
     theme.update_columns(state: "published")

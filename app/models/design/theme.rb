@@ -37,7 +37,8 @@ module Design
 
     validates :kind, inclusion: { in: KINDS }
     validates :state, inclusion: { in: STATES }
-    validate :book_types_fit
+    # Only when they change, so an unrelated save never fails on them (or loads designcraft_rb).
+    validate :book_types_fit, if: :book_types_changed?
     validate :published_is_final, on: :update
 
     AVAILABLE_FONTS = [
