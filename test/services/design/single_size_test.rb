@@ -36,6 +36,12 @@ class Design::SingleSizeTest < ActiveSupport::TestCase
     ENV.delete("SPLIT")
   end
 
+  test "the task leaves a published design's sizes alone (D2)" do
+    @theme.update_columns(state: "published")
+    run_task(apply: true)
+    assert_equal 3, @theme.reload.paper_sizes.count
+  end
+
   test "collapse! keeps the first size and removes the rest with their designs" do
     removed_designs = (@a4.document_designs.ids + @kook.document_designs.ids)
 

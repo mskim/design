@@ -174,6 +174,23 @@ class Design::ParagraphStyleNormalizerTest < ActiveSupport::TestCase
     Design::ParagraphStyleNormalizer.define_singleton_method(:call, original) if original
   end
 
+  test "design:normalize_paragraph_styles leaves published designs alone (D2)" do
+    Rails.application.load_tasks unless Rake::Task.task_defined?("design:normalize_paragraph_styles")
+    published = Design::Theme.create!(name: "Final #{SecureRandom.hex(3)}", locale: "ko")
+    published.update_columns(state: "published")
+    seen = []
+    original = Design::ParagraphStyleNormalizer.method(:call)
+    Design::ParagraphStyleNormalizer.define_singleton_method(:call) { |theme| seen << theme.id }
+    task = Rake::Task["design:normalize_paragraph_styles"]
+    task.reenable
+    capture_io { task.invoke }
+
+    assert_includes seen, @theme.id
+    assert_not_includes seen, published.id
+  ensure
+    Design::ParagraphStyleNormalizer.define_singleton_method(:call, original) if original
+  end
+
   private
 
   def normalize! = Design::ParagraphStyleNormalizer.call(@theme)

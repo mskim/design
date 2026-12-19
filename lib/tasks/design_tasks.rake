@@ -1,7 +1,8 @@
 namespace :design do
-  desc "Compact doc-type paragraph styles to only the fields that differ from their parent, for every theme"
+  desc "Compact doc-type paragraph styles to only the fields that differ from their parent, for every draft theme"
   task normalize_paragraph_styles: :environment do
-    Design::Theme.starter_themes.find_each do |theme|
+    # Drafts only: a published design never changes (spec 2026-12-19 D2).
+    Design::Theme.starter_themes.where(state: "draft").find_each do |theme|
       Design::ParagraphStyleNormalizer.call(theme)
       puts "normalised #{theme.name}"
     end
@@ -9,12 +10,13 @@ namespace :design do
 end
 
 namespace :design do
-  desc "Give every starter theme one paper size, its first (dry run unless APPLY=1; SPLIT=1 makes each other size its own design first)"
+  desc "Give every draft starter theme one paper size, its first (dry run unless APPLY=1; SPLIT=1 makes each other size its own design first)"
   task single_size: :environment do
     apply = ENV["APPLY"] == "1"
     split = ENV["SPLIT"] == "1"
-    # Book designs are copied with one size already.
-    plans = Design::Theme.starter_themes.order(:id).filter_map { |theme| Design::SingleSize.plan(theme, split: split) }
+    # Book designs are copied with one size already. Drafts only: a published design never
+    # changes (spec 2026-12-19 D2).
+    plans = Design::Theme.starter_themes.where(state: "draft").order(:id).filter_map { |theme| Design::SingleSize.plan(theme, split: split) }
     plans.each do |plan|
       Design::SingleSize.collapse!(plan.theme, split: split) if apply
       puts "#{apply ? "collapsed" : "would collapse"} #{plan}"

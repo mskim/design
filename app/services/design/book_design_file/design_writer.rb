@@ -8,7 +8,7 @@ module Design
     #
     #   Design::BookDesignFile::DesignWriter.new(theme).to_yaml
     #
-    # Not written yet (stage 1b): images (heading backgrounds, logos).
+    # Images (heading backgrounds, logos) are not written yet: later stages.
     class DesignWriter
       # The theme has no paper size, so no default size to write.
       class NoPaperSize < ArgumentError; end

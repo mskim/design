@@ -96,7 +96,10 @@ module Design
         raise Error, "#{name} (#{locale}) is published; a published design never changes — import it under another name" if theme&.published?
 
         theme ||= Design::Theme.system_themes.new(locale: locale)
-        theme.assign_attributes(name: name, imported_at: Time.current, source_file: File.basename(@package.path), **theme_row)
+        # The rows are replaced, so overrides keyed to the old ones are stale: rules, none kept
+        # (a v6 file's design.yml sets its own after the size, apply_design_columns).
+        theme.assign_attributes(name: name, imported_at: Time.current, source_file: File.basename(@package.path),
+                                kind: "rules", size_overrides: {}, **theme_row)
         # The file's book types are set after its size (load!); cleared here, they are a change
         # then, and checked against the new size even where they equal the ones kept.
         theme.book_types = [] if reader

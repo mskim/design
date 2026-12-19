@@ -4,8 +4,9 @@ module Design
   class ThemeImportService
     SUPPORTED_SCHEMA_VERSION = 4
     class UnsupportedSchemaVersion < StandardError; end
-    # A published design is final (spec 2026-12-19 D2): an import doesn't overwrite it.
-    class PublishedTheme < StandardError; end
+    # A published design is final (spec 2026-12-19 D2): an import doesn't overwrite it. A
+    # BookDesignFile::Error, the one error a design import raises whichever the format.
+    class PublishedTheme < Design::BookDesignFile::Error; end
 
     def self.import_all(dir = Rails.root.join("db/themes_source"))
       Dir.glob(File.join(dir, "*.book_design")).sort.map { |path| new(path).import! }

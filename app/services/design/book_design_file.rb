@@ -23,11 +23,8 @@ module Design
       require "designcraft_rb"
       DesignCraftRb::BookDesign::Package.open(path) { Loader.new(it, create_only: create_only, **options).load! }
     rescue DesignCraftRb::BookDesign::Package::Legacy
-      begin
-        Design::ThemeImportService.new(path.to_s).import!
-      rescue Design::ThemeImportService::PublishedTheme => e
-        raise Error, e.message # one error for a published design, whichever the format
-      end
+      # Its PublishedTheme is an Error too: one error for a published design, whichever the format.
+      Design::ThemeImportService.new(path.to_s).import!
     end
 
     # A theme's size (default its first) written to the folder `to`; the file's path.

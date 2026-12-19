@@ -357,4 +357,16 @@ class Design::BookDesignFileTest < ActiveSupport::TestCase
     error = assert_raises(Design::BookDesignFile::Error) { Design::BookDesignFile.import(write_file("Fixed"), font_dir: false) }
     assert_match(/published/, error.message)
   end
+
+  test "a published design's refusal from the old format is the one import error family" do
+    assert_operator Design::ThemeImportService::PublishedTheme, :<, Design::BookDesignFile::Error
+  end
+
+  test "a package without design.yml imported in place starts as rules with no size overrides" do
+    theme = Design::BookDesignFile.import(write_file("Fixed"), font_dir: false)
+    theme.update_columns(kind: "template", size_overrides: { "210x297" => { "page" => { "body_line_count" => 38 } } })
+    again = Design::BookDesignFile.import(write_file("Fixed"), font_dir: false)
+    assert_equal theme.id, again.id
+    assert_equal [ "rules", {} ], [ again.kind, again.size_overrides ]
+  end
 end
