@@ -225,13 +225,21 @@ ActiveRecord::Schema[8.1].define(version: 2) do
     t.decimal "base_body_font_size", default: "9.5", null: false
     t.string "base_heading_font", default: "NotoSerifKR-Bold", null: false
     t.integer "book_id"
+    t.json "book_types", default: [], null: false
+    t.json "check_result"
+    t.datetime "checked_at"
     t.datetime "created_at", null: false
     t.text "description"
+    t.string "design_sha256"
     t.datetime "imported_at"
+    t.string "kind", default: "rules", null: false
     t.string "locale", default: "ko", null: false
     t.string "name", null: false
+    t.datetime "published_at"
+    t.json "size_overrides", default: {}, null: false
     t.string "source_file"
     t.integer "source_theme_id"
+    t.string "state", default: "draft", null: false
     t.datetime "updated_at", null: false
     t.integer "user_id"
     t.index ["book_id"], name: "index_design_themes_on_book_id"
