@@ -23,3 +23,15 @@ namespace :design do
     puts "Dry run: nothing changed. Run with APPLY=1 to apply (SPLIT=1 to keep each other size as its own design)." unless apply
   end
 end
+
+namespace :design do
+  desc "Import a curated theme file (book_write themes/<name>.db) over a theme, keeping its id; writes tmp/conversion/<theme>.md"
+  task :import_curated, [ :path, :theme_id ] => :environment do |_, args|
+    theme = Design::Theme.find(args.fetch(:theme_id))
+    report = Design::CuratedThemeImport.new(args.fetch(:path), theme: theme).import!
+    out = Rails.root.join("tmp/conversion/#{theme.file_basename}.md")
+    FileUtils.mkdir_p(out.dirname)
+    File.write(out, report.to_markdown(theme.name))
+    puts "#{theme.name}: #{report.replaced.size} differences against the replaced rows; #{report.rules.sum { _2.size }} rule changes at #{report.rules.size} sizes → #{out}"
+  end
+end
