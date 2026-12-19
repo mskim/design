@@ -29,6 +29,9 @@ module Design
               field(I18n.t("design.themes.description_label"), :description, type: :textarea)
               select_field(I18n.t("design.themes.locale_label"), :locale, %w[ko en ja zh])
             end
+            section(I18n.t("design.publishing.book_types")) do
+              book_types_field
+            end
             section(I18n.t("design.themes.default_fonts")) do
               font_select_field(I18n.t("design.themes.body_font"), :base_body_font)
               field(I18n.t("design.themes.body_font_size"), :base_body_font_size, type: :number, step: "0.1")
@@ -59,6 +62,19 @@ module Design
             else
               input(type: type, name: "theme[#{attr}]", value: @theme.send(attr).to_s,
                     class: "w-full rounded-md border border-input bg-background px-3 py-2 text-sm", **opts)
+            end
+          end
+        end
+
+        # The book types the design is for (spec 2026-12-19 §3); the hidden "" lets a form clear them.
+        def book_types_field
+          input(type: :hidden, name: "theme[book_types][]", value: "")
+          div(class: "grid grid-cols-2 gap-2") do
+            Design::Theme::BOOK_TYPE_SIZES.each_key do |type|
+              label(class: "flex items-center gap-2 text-sm") do
+                input(type: :checkbox, name: "theme[book_types][]", value: type, checked: Array(@theme.book_types).include?(type))
+                span { I18n.t("design.book_types.#{type}", default: type) }
+              end
             end
           end
         end

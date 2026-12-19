@@ -217,4 +217,16 @@ class Design::ThemePublishingFlowTest < ActionDispatch::IntegrationTest
     assert_select "a[href*='/edit']", count: 0
     assert_select "[data-publishing=published]"
   end
+
+  test "the theme form sets the book types; a type that doesn't fit the page is refused" do
+    get "/design/themes/#{@theme.id}/edit"
+    assert_select "input[type=checkbox][name='theme[book_types][]'][value=novel][checked]"
+
+    patch "/design/themes/#{@theme.id}", params: { theme: { name: @theme.name, book_types: [ "", "novel", "essay" ] } }
+    assert_equal %w[novel essay], @theme.reload.book_types
+
+    patch "/design/themes/#{@theme.id}", params: { theme: { name: @theme.name, book_types: [ "", "picture_book" ] } }
+    assert_equal %w[novel essay], @theme.reload.book_types
+    assert_match(/picture_book/, flash[:alert])
+  end
 end
