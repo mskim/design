@@ -41,6 +41,13 @@ class Design::DesignWriterTest < ActiveSupport::TestCase
     refute layout.key?("paper_size_id")
   end
 
+  test "a stored NULL whose column has a default is written as an explicit nil" do
+    @chapter.update_columns(gutter: nil)
+    layout = writer.to_h.dig("doc_types", "chapter", "layout")
+    assert layout.key?("gutter")
+    assert_nil layout["gutter"]
+  end
+
   test "heading elements are written in order" do
     @chapter.heading_elements.destroy_all
     @chapter.heading_elements.create!(element_type: "subtitle", style_name: "subtitle", position: 2)

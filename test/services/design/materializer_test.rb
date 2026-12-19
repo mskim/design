@@ -59,4 +59,30 @@ class Design::MaterializerTest < ActiveSupport::TestCase
     assert_equal 31.5, a4.document_design("chapter").merged_paragraph_styles.find { it.name == "title" }.font_size.to_f
     assert_equal "A4", a4.paper_size.local_name
   end
+
+  test "a file's linkage and identity keys are ignored" do
+    data = Marshal.load(Marshal.dump(DESIGN))
+    data["styles"]["body"].merge!("styleable_type" => "X", "id" => 99, "styleable_id" => 99)
+    data["doc_types"]["chapter"]["layout"].merge!("paper_size_id" => 99, "doc_type" => "poem", "id" => 99)
+    data["table_styles"]["grid"].merge!("theme_id" => 99, "id" => 99)
+    resolved = BD::Resolver.new(BD::DesignFile.new(data), size: "152x225").call
+    m = Design::BookDesignFile::Materializer.new(resolved, name: "M", locale: "ko")
+    chapter = m.document_design("chapter")
+    assert_equal "chapter", chapter.doc_type
+    assert_same m.paper_size, chapter.paper_size
+    assert_nil chapter.id
+    body = chapter.paragraph_styles.find { it.name == "body" }
+    assert_same chapter, body.styleable
+    assert_nil body.id
+    assert_nil m.theme.table_styles.first.id
+    assert_same m.theme, m.theme.table_styles.first.theme
+  end
+
+  test "a build that fails fails again, never half built" do
+    m = materialize
+    calls = 0
+    m.define_singleton_method(:build_design) { |*| (calls += 1) && raise("boom") }
+    2.times { assert_raises(RuntimeError) { m.paper_size } }
+    assert_equal 2, calls
+  end
 end

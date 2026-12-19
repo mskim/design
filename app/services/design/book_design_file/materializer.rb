@@ -43,13 +43,14 @@ module Design
       private
 
       def build
-        return true if @theme
+        return true if @designs
 
-        @theme = Design::Theme.new({ name: @name, locale: @locale }.merge(@resolved.theme.slice(*THEME_FIELDS)))
-        @resolved.table_styles.each { |name, fields| @theme.table_styles.build(name: name, **columns(Design::TableStyle, fields)) }
-        @paper_size = @theme.paper_sizes.build(paper_size_attributes)
-        @paper_size.theme = @theme
-        @designs = @resolved.doc_types.to_h { [ it, build_design(it) ] }
+        theme = Design::Theme.new({ name: @name, locale: @locale }.merge(@resolved.theme.slice(*THEME_FIELDS)))
+        @resolved.table_styles.each { |name, fields| theme.table_styles.build(name: name, **columns(Design::TableStyle, fields, table_columns)) }
+        paper_size = theme.paper_sizes.build(paper_size_attributes)
+        paper_size.theme = theme
+        designs = @resolved.doc_types.to_h { [ it, build_design(it, theme, paper_size) ] }
+        @theme, @paper_size, @designs = theme, paper_size, designs # all or nothing: a failed build leaves no half state
         true
       end
 
@@ -62,30 +63,38 @@ module Design
           body_line_count: page["body_line_count"], toc_page_count: page["toc_page_count"], **margins }.compact
       end
 
-      def build_design(doc_type)
-        dd = @paper_size.document_designs.build(doc_type: doc_type, **columns(Design::DocumentDesign, @resolved.layout(doc_type)))
-        dd.paper_size = @paper_size
+      def build_design(doc_type, theme, paper_size)
+        dd = paper_size.document_designs.build(doc_type: doc_type, **columns(Design::DocumentDesign, @resolved.layout(doc_type), layout_columns))
+        dd.paper_size = paper_size
         dd.extend(Built)
-        dd.materialized_theme = @theme
-        @resolved.styles(doc_type).each { |name, fields| dd.paragraph_styles.build(name: name, **columns(Design::ParagraphStyle, fields)) }
+        dd.materialized_theme = theme
+        @resolved.styles(doc_type).each { |name, fields| dd.paragraph_styles.build(name: name, **columns(Design::ParagraphStyle, fields, style_columns)) }
         @resolved.heading_elements(doc_type).each_with_index do |element, i|
           dd.heading_elements.build(element_type: element["element_type"], style_name: element["style_name"], position: i + 1)
         end
-        typed_table_styles(doc_type)
+        typed_table_styles(doc_type, theme)
         dd
       end
 
       # book_write's typed table rows (only where design_table_styles has doc_type).
-      def typed_table_styles(doc_type)
+      def typed_table_styles(doc_type, theme)
         return unless Design::TableStyle.column_names.include?("doc_type")
 
         (@resolved.table_styles(doc_type).to_a - @resolved.table_styles.to_a).each do |name, fields|
-          @theme.table_styles.build(name: name, doc_type: doc_type, **columns(Design::TableStyle, fields))
+          theme.table_styles.build(name: name, doc_type: doc_type, **columns(Design::TableStyle, fields, table_columns))
         end
       end
 
-      # The fields `model` has columns for (an unknown key from a newer file is skipped, not raised).
-      def columns(model, fields) = fields.slice(*model.column_names).transform_keys(&:to_sym)
+      # Read at use, not at load: they ask the database for its columns.
+      def layout_columns = Design::DocumentDesign.column_names - DesignWriter::LAYOUT_SKIP
+
+      def table_columns = Design::TableStyle.column_names - DesignWriter::TABLE_SKIP
+
+      def style_columns = DesignWriter::STYLE_COLUMNS & Design::ParagraphStyle.column_names
+
+      # The fields a file may set: `allowed` (the inverse of what DesignWriter writes) that the
+      # model has columns for. Linkage and identity keys, and unknown keys from a newer file, are skipped.
+      def columns(_model, fields, allowed) = fields.slice(*allowed).transform_keys(&:to_sym)
     end
   end
 end
