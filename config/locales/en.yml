@@ -1,6 +1,23 @@
 en:
   design:
     publishing:
+      state:
+        draft: "Draft"
+        published: "Published"
+      book_types: "Book types"
+      no_book_types: "No book types chosen yet"
+      run_check: "Check"
+      checking: "Checking… (this page reloads itself)"
+      check_queued: "Check started"
+      not_checked: "Not checked yet"
+      check_failed: "Check failed"
+      check_summary: "%{errors} errors, %{warnings} warnings"
+      changed_since_check: "changed since the check: check again"
+      publish: "Publish"
+      publish_failed: "Publish failed"
+      published_on: "Published %{date}"
+      download: "Download"
+      copy_to_draft: "Copy to new draft"
       check:
         no_book_types: "Choose the book types this design is for"
         no_chapter: "The design has no chapter"
@@ -11,6 +28,15 @@ en:
       final: "A published design never changes. Copy it to a new draft to change it."
       unknown_book_types: "Unknown book types: %{types}"
       book_types_misfit: "%{types}: their page is not the orientation of this design (%{size})"
+    book_types:
+      novel: "Novel"
+      essay: "Essay"
+      autobiography: "Autobiography"
+      poem: "Poems"
+      manual: "Manual"
+      basic: "Basic"
+      quiz_book_math: "Math quiz book"
+      picture_book: "Picture book"
     border_controls:
       boxes:
         border: "Border"

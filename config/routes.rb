@@ -3,6 +3,8 @@ Design::Engine.routes.draw do
     post :clone, on: :member
     # Leads to the size copy form (a design has one size); kept for old links.
     post :generate_sizes, on: :member
+    # Draft → check → publish (spec 2026-12-19 §6).
+    resource :check, only: :create, controller: "theme_checks"
     # "Copy for another size": another size is another design.
     resource :size_copy, only: [ :new, :create ]
     resources :theme_paragraph_styles, only: [:edit, :update], controller: "theme_paragraph_styles"

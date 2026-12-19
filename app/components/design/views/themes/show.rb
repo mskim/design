@@ -18,6 +18,7 @@ module Design
                                        size_url: ->(ps) { helpers.theme_path(@theme, paper_size_id: ps.id) })) do
             div(class: "mx-auto max-w-5xl px-6 py-10 flex flex-col gap-6") do
               header_section
+              render Design::Views::Themes::PublishingPanel.new(theme: @theme)
               if @selected_paper_size
                 doc_grid
               else
