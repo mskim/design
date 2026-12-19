@@ -29,4 +29,5 @@ Design.configure do |config|
 
   # Render previews against per-theme .db files written under a scratch dir.
   config.themes_dir = Rails.root.join("tmp/themes").to_s
+  config.published_dir = Rails.root.join("tmp/published").to_s
 end

@@ -1,5 +1,9 @@
 en:
   design:
+    publishing:
+      final: "A published design never changes. Copy it to a new draft to change it."
+      unknown_book_types: "Unknown book types: %{types}"
+      book_types_misfit: "%{types}: their page is not the orientation of this design (%{size})"
     border_controls:
       boxes:
         border: "Border"

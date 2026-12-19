@@ -25,6 +25,21 @@ module Design
     # The style every new book defaults to.
     DEFAULT_STYLE = "classic"
 
+    # Spec 2026-12-19 §9: rules (styles + size rules, studio-authored) or template (pages).
+    KINDS = %w[rules template].freeze
+    # Spec §6: a draft is edited; a published design is final (D2).
+    STATES = %w[draft published].freeze
+    # book_write's Book#book_type values and the size a draft for them starts at (spec §3).
+    BOOK_TYPE_SIZES = {
+      "novel" => "152x225", "essay" => "152x225", "autobiography" => "152x225", "poem" => "152x225",
+      "manual" => "152x225", "basic" => "152x225", "quiz_book_math" => "210x297", "picture_book" => "297x210"
+    }.freeze
+
+    validates :kind, inclusion: { in: KINDS }
+    validates :state, inclusion: { in: STATES }
+    validate :book_types_fit
+    validate :published_is_final, on: :update
+
     AVAILABLE_FONTS = [
       "smShinShinMyungjoP-30", "smShinShinMyungjo", "Shinmoon", # Korean gothic: Noto Sans KR (no smGothic)
       "NotoSerifKR-ExtraLight", "NotoSerifKR-Light", "NotoSerifKR-Regular", "NotoSerifKR-Medium",
@@ -47,6 +62,20 @@ module Design
 
     def system? = user_id.nil? && !book_design?
 
+    def draft? = state == "draft"
+
+    def published? = state == "published"
+
+    # The published file (Publish writes it; Download serves it).
+    def published_path = File.join(Design.published_dir, "#{file_basename}.book_design")
+
+    # The default size's key ("152x225"), or nil without a paper size.
+    def size_key
+      ps = default_paper_size or return
+      require "designcraft_rb"
+      DesignCraftRb::BookDesign::HouseRules.size_key(ps.width_mm, ps.height_mm)
+    end
+
     # Where this theme's .db is exported: system themes at the root, custom themes
     # under their owner, book designs under their book.
     def export_dir
@@ -68,7 +97,7 @@ module Design
     # always read-only — customize by cloning into a custom theme instead.
     # Book designs belong to the host's book and are never edited in the studio.
     def editable_by?(user)
-      return false if book_design?
+      return false if book_design? || published?
       system? ? Design.authoring? : Design.authorize(user)
     end
 
@@ -107,6 +136,26 @@ module Design
 
     def seed_default_styles
       Design::ThemeStyleSeeder.call(self)
+    end
+
+    # Every book type is book_write's, and its suggested size has the design's orientation (a
+    # design is one kind of page, spec §3).
+    def book_types_fit
+      types = Array(book_types)
+      unknown = types - BOOK_TYPE_SIZES.keys
+      errors.add(:book_types, I18n.t("design.publishing.unknown_book_types", types: unknown.join(", "))) if unknown.any?
+      key = (size_key if persisted?) or return
+      misfit = (types & BOOK_TYPE_SIZES.keys).reject do |type|
+        DesignCraftRb::BookDesign::HouseRules.same_orientation?(BOOK_TYPE_SIZES[type], key)
+      end
+      errors.add(:book_types, I18n.t("design.publishing.book_types_misfit", types: misfit.join(", "), size: key)) if misfit.any?
+    end
+
+    # D2: once published, nothing changes (Publish itself moves a draft to published).
+    def published_is_final
+      return unless state_was == "published" && (changed - %w[updated_at]).any?
+
+      errors.add(:base, I18n.t("design.publishing.final"))
     end
   end
 end

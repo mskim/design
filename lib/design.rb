@@ -11,7 +11,7 @@ module Design
                   # A lambda evaluated in the view context returning an image URL,
                   # like home_url — nil falls back to the built-in house icon.
                   :home_icon
-    attr_writer :sample_content_dir
+    attr_writer :sample_content_dir, :published_dir
 
     def initialize
       @user_class = "User"
@@ -22,6 +22,11 @@ module Design
     # bundled db/sample_content is the read-only fallback (see Design::SampleContent).
     def sample_content_dir
       @sample_content_dir || Rails.root.join("db/sample_content").to_s
+    end
+
+    # Where Publish writes the final .book_design files (spec 2026-12-19 §6).
+    def published_dir
+      @published_dir || Rails.root.join("storage/published").to_s
     end
 
     def actions = @actions ||= Design::ActionRegistry.new
@@ -35,6 +40,8 @@ module Design
     def config
       @config ||= Configuration.new
     end
+
+    def published_dir = config.published_dir
 
     def authoring?
       !!config.authoring
