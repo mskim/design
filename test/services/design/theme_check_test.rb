@@ -1,0 +1,76 @@
+require "test_helper"
+require "designcraft_rb"
+
+# Spec 2026-12-19 §6 "Check": design.yml written and validated, every offered size resolved
+# and laid out (a stand-in layout here; ThemeCheck::Layout needs designcraft-cli).
+class Design::ThemeCheckTest < ActiveSupport::TestCase
+  LEGACY = Rails.root.join("test/fixtures/files/sample.book_design")
+
+  # Every materialized design laid out as one clean page, unless `issues` names it ("size doc_type").
+  class FakeLayout
+    attr_reader :sizes
+
+    def initialize(issues = {}) = @issues = issues
+
+    def call(materializers)
+      @sizes = materializers.keys
+      materializers.to_h do |size, m|
+        [ size, m.document_designs.to_h { |dd| [ dd.doc_type, { "pages" => 1, "errors" => Array(@issues["#{size} #{dd.doc_type}"]), "warnings" => [] } ] } ]
+      end
+    end
+  end
+
+  setup do
+    @theme = Design::ThemeImportService.new(LEGACY).import!
+    @theme.update!(book_types: %w[novel])
+    @fonts = Dir.mktmpdir("fonts")
+    Design::BookDesignFile::DesignWriter.new(@theme).design.fonts.each { FileUtils.touch(File.join(@fonts, "#{it}.ttf")) }
+  end
+
+  teardown { FileUtils.rm_rf(@fonts) }
+
+  def check(layout: FakeLayout.new, font_dir: @fonts) = Design::ThemeCheck.new(@theme, layout: layout, font_dir: font_dir).call
+
+  test "a clean draft checks clean at every offered size, on the design it wrote" do
+    layout = FakeLayout.new
+    result = check(layout: layout)
+    assert_equal "checked", result["status"]
+    assert_equal [], result["errors"]
+    assert_includes result["sizes"], "152x225"
+    assert_includes result["sizes"], "210x297"
+    assert_equal result["sizes"], layout.sizes
+    assert_equal Design::ThemeCheck.design_sha256(@theme), result["design_sha256"]
+    assert_equal 1, result.dig("grid", "210x297", "chapter", "pages")
+  end
+
+  test "a design for no book types is an error" do
+    @theme.update!(book_types: [])
+    assert_includes check["errors"], I18n.t("design.publishing.check.no_book_types")
+  end
+
+  test "a font the font folder lacks is a warning (layout falls back, spec §5.3); so is no font folder" do
+    gone = Dir[File.join(@fonts, "*")].min
+    FileUtils.rm(gone)
+    assert_includes check["warnings"], I18n.t("design.publishing.check.missing_font", font: File.basename(gone, ".*"))
+    assert_includes check(font_dir: nil)["warnings"], I18n.t("design.publishing.check.no_font_folder")
+  end
+
+  test "design.yml's own problems are errors, and nothing is laid out" do
+    @theme.default_paper_size.update_column(:body_line_count, 5)
+    layout = FakeLayout.new
+    result = check(layout: layout)
+    assert result["errors"].any? { it.include?("body_line_count") }
+    assert_nil result["design_sha256"]
+    assert_nil layout.sizes
+  end
+
+  test "a layout problem is reported with its size and doc type" do
+    result = check(layout: FakeLayout.new("210x297 chapter" => [ "Text overset" ]))
+    assert_includes result["errors"], "210x297 chapter: Text overset"
+  end
+
+  test "a doc type without a design is a warning" do
+    @theme.default_paper_size.document_designs.find_by(doc_type: "copyright")&.destroy
+    assert check["warnings"].any? { it.start_with?("copyright") }
+  end
+end

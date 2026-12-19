@@ -1,6 +1,13 @@
 en:
   design:
     publishing:
+      check:
+        no_book_types: "Choose the book types this design is for"
+        no_chapter: "The design has no chapter"
+        no_design: "no design"
+        missing_font: "The font folder has no %{font}"
+        no_font_folder: "No font folder: the fonts were not checked"
+        no_pages: "laid out no pages"
       final: "A published design never changes. Copy it to a new draft to change it."
       unknown_book_types: "Unknown book types: %{types}"
       book_types_misfit: "%{types}: their page is not the orientation of this design (%{size})"
