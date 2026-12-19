@@ -163,15 +163,21 @@ module Design
         end
 
         def table_style_card(ts)
-          a(href: helpers.edit_theme_table_style_path(@theme, ts),
-            class: "block rounded-lg border border-slate-200 overflow-hidden hover:shadow-md hover:border-blue-300 transition-all bg-white") do
-            div(class: "aspect-[4/3] bg-slate-50 flex items-center justify-center overflow-hidden") do
-              img(src: helpers.preview_theme_table_style_path(@theme, ts, t: ts.updated_at.to_i), alt: ts.name, class: "w-full h-full object-contain")
-            end
-            div(class: "px-3 py-2 border-t border-slate-200") do
-              h3(class: "text-sm font-medium text-slate-900") { ts.name.capitalize }
-              p(class: "text-xs text-slate-500") { I18n.t("design.table_styles.card_subtitle") }
-            end
+          css = "block rounded-lg border border-slate-200 overflow-hidden bg-white"
+          if @theme.editable_by?(Design.current_user)
+            a(href: helpers.edit_theme_table_style_path(@theme, ts), class: "#{css} hover:shadow-md hover:border-blue-300 transition-all") { table_style_card_body(ts) }
+          else
+            div(class: css) { table_style_card_body(ts) }
+          end
+        end
+
+        def table_style_card_body(ts)
+          div(class: "aspect-[4/3] bg-slate-50 flex items-center justify-center overflow-hidden") do
+            img(src: helpers.preview_theme_table_style_path(@theme, ts, t: ts.updated_at.to_i), alt: ts.name, class: "w-full h-full object-contain")
+          end
+          div(class: "px-3 py-2 border-t border-slate-200") do
+            h3(class: "text-sm font-medium text-slate-900") { ts.name.capitalize }
+            p(class: "text-xs text-slate-500") { I18n.t("design.table_styles.card_subtitle") }
           end
         end
 

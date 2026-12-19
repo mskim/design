@@ -180,4 +180,41 @@ class Design::ThemePublishingFlowTest < ActionDispatch::IntegrationTest
     Design::ThemeCheckJob.perform_now(@theme)
     assert_equal({ "status" => "checked", "publishing" => true }, @theme.reload.check_result)
   end
+
+  def publish_with_stand_in!
+    @theme.update!(check_result: { "status" => "checked", "errors" => [], "design_sha256" => Design::ThemeCheck.design_sha256(@theme) })
+    writer = ->(theme, dir, _design, _published_at) { File.join(dir, "#{theme.file_basename}.book_design").tap { File.write(it, "zip bytes") } }
+    Design::ThemePublisher.new(@theme, writer: writer).publish!
+  end
+
+  test "a published design downloads as its file; a draft has none" do
+    get "/design/themes/#{@theme.id}/package"
+    assert_response :not_found
+
+    publish_with_stand_in!
+    get "/design/themes/#{@theme.id}/package"
+    assert_response :success
+    assert_equal "zip bytes", response.body
+    assert_match(/#{@theme.file_basename}\.book_design/, response.headers["Content-Disposition"])
+  end
+
+  test "a published design is copied to a new draft; the published one stays" do
+    publish_with_stand_in!
+    assert_difference -> { Design::Theme.count } do
+      post "/design/themes/#{@theme.id}/draft_copy"
+    end
+    copy = Design::Theme.order(:id).last
+    assert_redirected_to "/design/themes/#{copy.id}"
+    assert copy.draft?
+    assert_nil copy.check_result
+    assert @theme.reload.published?
+  end
+
+  test "a published design's page is read-only: no editor links" do
+    publish_with_stand_in!
+    get "/design/themes/#{@theme.id}"
+    assert_response :success
+    assert_select "a[href*='/edit']", count: 0
+    assert_select "[data-publishing=published]"
+  end
 end

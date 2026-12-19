@@ -120,10 +120,8 @@ module Design
           # ISO date: the host's locales needn't define date formats (ko has none).
           p(class: "text-sm text-slate-600") { t("published_on", date: @theme.published_at.to_date.iso8601) } if @theme.published_at
           div(class: "flex gap-3") do
-            # Download and Copy arrive with Task 10's routes; until then the buttons are left out.
-            routes = Design::Engine.routes.url_helpers
-            a(href: helpers.theme_package_path(@theme)) { RubyUI::Button(variant: :primary) { t("download") } } if routes.respond_to?(:theme_package_path)
-            post_button(helpers.theme_draft_copy_path(@theme), t("copy_to_draft")) if routes.respond_to?(:theme_draft_copy_path)
+            a(href: helpers.theme_package_path(@theme)) { RubyUI::Button(variant: :primary) { t("download") } }
+            post_button(helpers.theme_draft_copy_path(@theme), t("copy_to_draft"))
           end
         end
 
