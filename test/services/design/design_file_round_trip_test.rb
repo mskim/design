@@ -1,0 +1,53 @@
+require "test_helper"
+require "designcraft_rb"
+
+# Stage 1a's acceptance (spec 2026-12-19 §10 "Round trip"): a theme written as design.yml, read
+# back, resolved at its own size and materialized lays out exactly as the theme's rows do.
+class Design::DesignFileRoundTripTest < ActiveSupport::TestCase
+  BD = DesignCraftRb::BookDesign
+  LEGACY = Rails.root.join("test/fixtures/files/sample.book_design")
+  # Cover panels and wings render through their own paths (stage 1c).
+  SKIPPED = Design::DocumentDesign::COVER_PANEL_TYPES + %w[document_cover]
+
+  # The rows PreviewService writes, styles by name. documents.paper_size is the size's label
+  # (size_name, "신국판" or "152mmx225mm"), which the file doesn't carry and layout doesn't read.
+  def preview_rows(document_design, paper_size)
+    out = DesignCraftRb::UnitRows.new
+    Design::PreviewService.new(document_design, paper_size: paper_size).send(:populate_database, out)
+    rows = out.rows
+    rows["paragraph_styles"] = rows["paragraph_styles"].sort_by { it["name"] }
+    rows["documents"] = rows["documents"].map { it.except("paper_size") }
+    rows
+  end
+
+  def assert_round_trip(theme)
+    ps = theme.default_paper_size
+    yaml = Design::BookDesignFile::DesignWriter.new(theme).to_yaml
+    resolved = BD::Resolver.new(BD::DesignFile.parse(yaml)).call
+    m = Design::BookDesignFile::Materializer.new(resolved, name: theme.name, locale: theme.locale)
+
+    checked = ps.document_designs.reject { SKIPPED.include?(it.doc_type) }
+    assert checked.any?
+    checked.each do |dd|
+      expected = preview_rows(dd, ps)
+      actual = preview_rows(m.document_design(dd.doc_type), m.paper_size)
+      %w[documents master_page paragraph_styles paragraphs header_footer_slots toc_items].each do |table|
+        assert_equal expected[table], actual[table], "#{dd.doc_type}: #{table}"
+      end
+    end
+  end
+
+  test "the fixture Classic round-trips through design.yml" do
+    assert_round_trip(Design::ThemeImportService.new(LEGACY).import!)
+  end
+
+  test "a generated theme with every inner doc type round-trips" do
+    theme = Design::Theme.create!(name: "RT #{SecureRandom.hex(3)}", locale: "ko", base_body_font: "NotoSerifKR-Regular",
+                                  base_body_font_size: 10, base_heading_font: "NotoSansKR-Bold")
+    ps = theme.paper_sizes.create!(size_name: "152mmx225mm", local_name: "신국판", width_mm: 152, height_mm: 225)
+    (Design::DocumentDesign::SINGLE_PAGE_TYPES + Design::DocumentDesign::MULTI_PAGE_TYPES - SKIPPED).each do |doc_type|
+      ps.document_designs.find_or_create_by!(doc_type: doc_type)
+    end
+    assert_round_trip(theme)
+  end
+end
