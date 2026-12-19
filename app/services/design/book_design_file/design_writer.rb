@@ -8,7 +8,7 @@ module Design
     #
     #   Design::BookDesignFile::DesignWriter.new(theme).to_yaml
     #
-    # Not written yet (stage 1b): size_overrides, images (heading backgrounds, logos).
+    # Not written yet (stage 1b): images (heading backgrounds, logos).
     class DesignWriter
       THEME_FIELDS = %w[base_body_font base_body_font_size base_heading_font].freeze
       MARGINS = { "top" => "top_margin_mm", "bottom" => "bottom_margin_mm", "left" => "left_margin_mm",
@@ -19,11 +19,13 @@ module Design
       FONT_FIELDS = %w[font bold_font emphasis_font].freeze
       DEFAULT_BOOK_TYPES = %w[novel essay autobiography].freeze
 
-      def initialize(theme, paper_size: nil, book_types: DEFAULT_BOOK_TYPES, kind: "rules")
+      # book_types / kind: the theme's unless given; a theme that declares no book types yet
+      # (a draft) is written with DEFAULT_BOOK_TYPES (Check reports the missing declaration).
+      def initialize(theme, paper_size: nil, book_types: nil, kind: nil)
         @theme = theme
         @paper_size = paper_size || theme.default_paper_size or raise ArgumentError, "#{theme.name} has no paper size"
-        @book_types = book_types
-        @kind = kind
+        @book_types = book_types || theme.book_types.presence || DEFAULT_BOOK_TYPES
+        @kind = kind || theme.kind
       end
 
       def to_h
@@ -36,8 +38,9 @@ module Design
           "page" => page,
           "styles" => rows(@theme.base_paragraph_styles.order(:id)),
           "table_styles" => table_rows(theme_table_styles),
-          "doc_types" => designs.to_h { [ it.doc_type, doc_type(it) ] }
-        }
+          "doc_types" => designs.to_h { [ it.doc_type, doc_type(it) ] },
+          "size_overrides" => @theme.size_overrides.presence
+        }.compact
       end
 
       def design = DesignCraftRb::BookDesign::DesignFile.new(to_h)

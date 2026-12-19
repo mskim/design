@@ -68,4 +68,17 @@ class Design::DesignWriterTest < ActiveSupport::TestCase
     assert_equal %w[novel essay autobiography], design.book_types
     assert_equal %w[quiz_book_math], writer(book_types: %w[quiz_book_math]).design.book_types
   end
+
+  test "the theme's kind, book types and size overrides are written" do
+    theme = Design::ThemeImportService.new(Rails.root.join("test/fixtures/files/sample.book_design")).import!
+    overrides = { "210x297" => { "page" => { "body_line_count" => 38 } } }
+    theme.update!(book_types: %w[novel essay], size_overrides: overrides)
+    out = Design::BookDesignFile::DesignWriter.new(theme).to_h
+    assert_equal [ "rules", %w[novel essay], overrides ], out.values_at("kind", "book_types", "size_overrides")
+
+    theme.update!(kind: "template", size_overrides: {})
+    out = Design::BookDesignFile::DesignWriter.new(theme).to_h
+    assert_equal "template", out["kind"]
+    refute out.key?("size_overrides")
+  end
 end
