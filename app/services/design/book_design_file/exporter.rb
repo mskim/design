@@ -59,9 +59,9 @@ module Design
       # The published file (spec 2026-12-19 §4.1, §6 Publish): v6, the design's design.yml
       # beside the laid-out samples, named after Theme#file_basename. The manifest leaves out the
       # rows (`theme`): design.yml is the design.
-      def publish!(dir, design:)
+      def publish!(dir, design:, published_at:)
         write_package(dir, filename: theme.file_basename, design: design) do |manifest|
-          manifest.except("theme").merge("locale" => theme.locale, "published_at" => Time.current.utc.iso8601)
+          manifest.except("theme").merge("locale" => theme.locale, "published_at" => published_at.utc.iso8601)
         end
       end
 

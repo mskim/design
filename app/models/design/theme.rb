@@ -67,6 +67,23 @@ module Design
 
     def published? = state == "published"
 
+    # The publishing panel's runs (check_result: "status" queued/checking while Check runs,
+    # "publishing" while Publish does; both with "queued_at"). One queued longer ago than this is
+    # taken as stuck, its job gone: the page stops reloading itself and Publish is offered again.
+    # (Check is always offered: it replaces check_result, so it also clears a stuck publish.)
+    RUN_STALE_AFTER = 15.minutes
+
+    def check_running? = %w[queued checking].include?(check_result&.dig("status")) && run_fresh?
+
+    def publish_running? = check_result&.dig("publishing").present? && run_fresh?
+
+    def run_fresh?
+      queued_at = Time.iso8601(check_result&.dig("queued_at").to_s)
+      queued_at > RUN_STALE_AFTER.ago
+    rescue ArgumentError
+      false
+    end
+
     # The published file (Publish writes it; Download serves it).
     def published_path = File.join(Design.published_dir, "#{file_basename}.book_design")
 

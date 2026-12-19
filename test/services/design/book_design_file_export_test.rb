@@ -27,14 +27,15 @@ class Design::BookDesignFileExportTest < ActiveSupport::TestCase
     theme = Design::ThemeImportService.new(LEGACY).import!
     theme.update!(book_types: %w[novel])
     design = Design::BookDesignFile::DesignWriter.new(theme).design
-    path = Design::BookDesignFile::Exporter.new(theme).publish!(@dir, design: design)
+    published_at = Time.utc(2026, 12, 20, 9, 30)
+    path = Design::BookDesignFile::Exporter.new(theme).publish!(@dir, design: design, published_at: published_at)
     assert_equal "#{theme.file_basename}.book_design", File.basename(path)
     open(path) do |package|
       assert package.v6?
       assert_equal [ theme.name, theme.locale ], [ package.name, package.locale ]
       assert_equal design.to_yaml, package.design.to_yaml
       refute package.manifest.key?("theme")
-      assert package.manifest["published_at"]
+      assert_equal published_at.iso8601, package.manifest["published_at"]
     end
   end
 

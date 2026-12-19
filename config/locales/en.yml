@@ -20,6 +20,8 @@ en:
       copy_to_draft: "Copy to new draft"
       publishing: "Publishing… (this page reloads itself)"
       publish_queued: "Publishing started"
+      publish_in_flight: "A publish is under way: wait for it to finish"
+      stalled: "This seems to have stopped: run Check again"
       refusal:
         published: "This design is already published"
         not_checked: "Run Check first"

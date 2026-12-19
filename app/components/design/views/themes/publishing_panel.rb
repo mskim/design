@@ -3,7 +3,8 @@ module Design
     module Themes
       # The theme page's publishing box (spec 2026-12-19 §6): state, book types, Check and its
       # result (a grid of sizes × doc types), Publish, and for a published design Download and
-      # Copy to new draft. While a check or publish runs, the page reloads itself.
+      # Copy to new draft. While a check or publish runs (Theme#check_running?, #publish_running?:
+      # not one gone stale), the page reloads itself (the design--reload controller).
       class PublishingPanel < Design::Views::Base
         RUNNING = %w[queued checking].freeze
 
@@ -13,9 +14,8 @@ module Design
         end
 
         def view_template
-          section(class: "rounded-lg border border-slate-200 bg-white p-4 flex flex-col gap-3", data: { publishing: @theme.state }) do
-            # Phlex refuses an http-equiv attribute (UNSAFE_ATTRIBUTES), so the tag is written raw.
-            raw(safe(%(<meta http-equiv="refresh" content="5">))) if running?
+          section(class: "rounded-lg border border-slate-200 bg-white p-4 flex flex-col gap-3",
+                  data: { publishing: @theme.state, controller: ("design--reload" if running?) }) do
             div(class: "flex flex-wrap items-center gap-3") do
               RubyUI::Badge(variant: @theme.published? ? :green : :slate) { t("state.#{@theme.state}") }
               span(class: "text-sm text-slate-600") { book_types_line }
@@ -28,7 +28,14 @@ module Design
 
         def t(key, **) = I18n.t("design.publishing.#{key}", **)
 
-        def running? = RUNNING.include?(@result["status"]) || @result["publishing"]
+        def running? = @theme.check_running? || @theme.publish_running?
+
+        # The design.yml the draft writes now, hashed once per render (nil when it can't be written).
+        def current_sha
+          return @current_sha if defined?(@current_sha)
+
+          @current_sha = Design::ThemeCheck.design_sha256(@theme)
+        end
 
         def book_types_line
           types = Array(@theme.book_types).map { I18n.t("design.book_types.#{it}", default: it) }
@@ -39,37 +46,43 @@ module Design
           check_status
           div(class: "flex gap-3") do
             if @theme.editable_by?(Design.current_user)
-              post_button(helpers.theme_check_path(@theme), t("run_check"), disabled: running?)
+              post_button(helpers.theme_check_path(@theme), t("run_check")) # always: it restarts a stuck run
               post_button(helpers.theme_publication_path(@theme), t("publish")) if publishable?
             end
           end
           check_grid if @result["status"] == "checked"
         end
 
-        def publishable? = !@result["publishing"] && Design::ThemePublisher.new(@theme).publishable?
+        def publishable? = !@theme.publish_running? && Design::ThemePublisher.new(@theme).publishable?(current_sha)
 
         def check_status
           status = @result["status"]
           return p(class: "text-sm text-slate-500", data: { check_status: "none" }) { t("not_checked") } unless status
 
-          if RUNNING.include?(status)
+          if RUNNING.include?(status) && !@theme.check_running?
+            p(class: "text-sm text-amber-700", data: { check_status: "stalled" }) { t("stalled") }
+          elsif RUNNING.include?(status)
             p(class: "text-sm text-slate-600", data: { check_status: "running" }) { t("checking") }
           elsif status == "failed"
             p(class: "text-sm text-red-700", data: { check_status: "failed" }) { "#{t('check_failed')}: #{@result['error']}" }
           else
             p(class: "text-sm", data: { check_status: "checked" }) { summary }
           end
-          p(class: "text-sm text-slate-600", data: { publish_status: "running" }) { t("publishing") } if @result["publishing"]
+          if @theme.publish_running?
+            p(class: "text-sm text-slate-600", data: { publish_status: "running" }) { t("publishing") }
+          elsif @result["publishing"]
+            p(class: "text-sm text-amber-700", data: { publish_status: "stalled" }) { t("stalled") }
+          end
           p(class: "text-sm text-red-700") { "#{t('publish_failed')}: #{@result['publish_error']}" } if @result["publish_error"]
         end
 
         def summary
           errors, warnings = Array(@result["errors"]).size, Array(@result["warnings"]).size
           line = t("check_summary", errors: errors, warnings: warnings)
-          stale? ? "#{line} — #{t('changed_since_check')}" : line
+          changed_since_check? ? "#{line} — #{t('changed_since_check')}" : line
         end
 
-        def stale? = @result["design_sha256"] != Design::ThemeCheck.design_sha256(@theme)
+        def changed_since_check? = @result["design_sha256"] != current_sha
 
         def check_grid
           grid = @result["grid"] || {}
@@ -104,7 +117,8 @@ module Design
         end
 
         def published_actions
-          p(class: "text-sm text-slate-600") { t("published_on", date: I18n.l(@theme.published_at.to_date)) } if @theme.published_at
+          # ISO date: the host's locales needn't define date formats (ko has none).
+          p(class: "text-sm text-slate-600") { t("published_on", date: @theme.published_at.to_date.iso8601) } if @theme.published_at
           div(class: "flex gap-3") do
             # Download and Copy arrive with Task 10's routes; until then the buttons are left out.
             routes = Design::Engine.routes.url_helpers
@@ -113,11 +127,10 @@ module Design
           end
         end
 
-        def post_button(url, label, disabled: false)
+        def post_button(url, label)
           form(action: url, method: "post") do
             input(type: "hidden", name: "authenticity_token", value: helpers.form_authenticity_token)
-            button(type: "submit", disabled: disabled,
-                   class: "rounded bg-slate-900 px-3 py-1.5 text-sm font-medium text-white disabled:opacity-50") { label }
+            button(type: "submit", class: "rounded bg-slate-900 px-3 py-1.5 text-sm font-medium text-white disabled:opacity-50") { label }
           end
         end
       end

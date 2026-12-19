@@ -7,19 +7,19 @@ class Design::ThemePublisherTest < ActiveSupport::TestCase
   LEGACY = Rails.root.join("test/fixtures/files/sample.book_design")
 
   # Stands in for Exporter#publish! (which needs designcraft-cli): a file in the given folder.
-  WRITER = ->(theme, dir, _design) { File.join(dir, "#{theme.file_basename}.book_design").tap { File.write(it, "zip") } }
+  WRITER = ->(theme, dir, _design, _published_at) { File.join(dir, "#{theme.file_basename}.book_design").tap { File.write(it, "zip") } }
 
   setup do
+    Design.config.published_dir = Dir.mktmpdir("published") # first: test_helper restores Design.config
     @theme = Design::ThemeImportService.new(LEGACY).import!
     @theme.update!(book_types: %w[novel])
-    Design.config.published_dir = Dir.mktmpdir("published") # test_helper restores Design.config
   end
 
   teardown { FileUtils.rm_rf(Design.published_dir) }
 
   def clean_check! = @theme.update!(check_result: { "status" => "checked", "errors" => [], "design_sha256" => Design::ThemeCheck.design_sha256(@theme) })
 
-  def publisher = Design::ThemePublisher.new(@theme, writer: WRITER)
+  def publisher(writer = WRITER) = Design::ThemePublisher.new(@theme, writer: writer)
 
   test "a draft with a clean, current check is published, stamped and locked" do
     clean_check!
@@ -52,5 +52,47 @@ class Design::ThemePublisherTest < ActiveSupport::TestCase
     File.write(@theme.published_path, "older")
     assert_raises(Design::ThemePublisher::NotPublishable) { publisher.publish! }
     assert_equal "older", File.read(@theme.published_path)
+  end
+
+  test "the manifest's published_at is the theme's" do
+    clean_check!
+    given = nil
+    publisher(->(theme, dir, design, published_at) { given = published_at; WRITER.call(theme, dir, design, published_at) }).publish!
+    assert_equal given, @theme.reload.published_at
+  end
+
+  # D2: the published file, its design_sha256 and the rows agree. A change made (and checked)
+  # while the file was being laid out leaves the old file unpublished.
+  test "a change made while the file is written is refused" do
+    clean_check!
+    meanwhile = lambda do |theme, dir, design, published_at|
+      Design::Theme.find(theme.id).base_paragraph_styles.find_by(name: "body").update!(font_size: 11.5)
+      Design::Theme.find(theme.id).update!(check_result: { "status" => "checked", "errors" => [], "design_sha256" => Design::ThemeCheck.design_sha256(Design::Theme.find(theme.id)) })
+      WRITER.call(theme, dir, design, published_at)
+    end
+    error = assert_raises(Design::ThemePublisher::NotPublishable) { publisher(meanwhile).publish! }
+    assert_equal I18n.t("design.publishing.refusal.changed"), error.message
+    refute File.exist?(@theme.published_path)
+    refute @theme.reload.published?
+  end
+
+  test "a change made while the file is written, without a new check, is refused" do
+    clean_check!
+    meanwhile = lambda do |theme, dir, design, published_at|
+      Design::Theme.find(theme.id).base_paragraph_styles.find_by(name: "body").update!(font_size: 11.5)
+      WRITER.call(theme, dir, design, published_at)
+    end
+    assert_raises(Design::ThemePublisher::NotPublishable) { publisher(meanwhile).publish! }
+    refute File.exist?(@theme.published_path)
+    refute @theme.reload.published?
+  end
+
+  test "a stamp that fails leaves no published file, and no work folder behind" do
+    clean_check!
+    def @theme.update!(*) = raise(ActiveRecord::RecordNotSaved, "stamp failed")
+    assert_raises(ActiveRecord::RecordNotSaved) { publisher.publish! }
+    refute File.exist?(@theme.published_path)
+    refute Design::Theme.find(@theme.id).published?
+    assert_empty Dir.children(Design.published_dir)
   end
 end

@@ -39,7 +39,7 @@ class Design::ThemePublishingFlowTest < ActionDispatch::IntegrationTest
 
     get "/design/themes/#{@theme.id}"
     assert_select "[data-check-status=running]"
-    assert_select "meta[http-equiv=refresh]"
+    assert_select "[data-controller~='design--reload']"
 
     perform_enqueued_jobs
     assert_equal "checked", @theme.reload.check_result["status"]
@@ -77,11 +77,107 @@ class Design::ThemePublishingFlowTest < ActionDispatch::IntegrationTest
   test "once published, the page stops reloading itself" do
     post "/design/themes/#{@theme.id}/check"
     perform_enqueued_jobs
-    writer = ->(theme, dir, _) { File.join(dir, "#{theme.file_basename}.book_design").tap { File.write(it, "zip") } }
+    writer = ->(theme, dir, _, _) { File.join(dir, "#{theme.file_basename}.book_design").tap { File.write(it, "zip") } }
     @theme.reload.update!(check_result: @theme.check_result.merge("publishing" => true))
     Design::ThemePublisher.new(@theme, writer: writer).publish!
     get "/design/themes/#{@theme.id}"
     assert_select "[data-publishing=published]"
-    assert_select "meta[http-equiv=refresh]", count: 0
+    assert_select "[data-controller~='design--reload']", count: 0
+  end
+
+  def check!
+    post "/design/themes/#{@theme.id}/check"
+    perform_enqueued_jobs
+    @theme.reload
+  end
+
+  def published!
+    @theme.update!(state: "published", published_at: Time.zone.local(2026, 12, 20, 10), design_sha256: "x")
+  end
+
+  test "a published design's page renders in Korean" do
+    Design.config.locale_for = -> { :ko }
+    published!
+    get "/design/themes/#{@theme.id}"
+    assert_response :success
+    assert_select "[data-publishing=published]", text: /2026-12-20/
+    assert_select "[data-publishing=published]", text: /#{I18n.t("design.publishing.state.published", locale: :ko)}/
+  end
+
+  test "a check or publish queued more than 15 minutes ago is stale: no reload, Check and Publish offered" do
+    check!
+    @theme.update_columns(check_result: @theme.check_result.merge("status" => "checking", "queued_at" => 16.minutes.ago.iso8601))
+    get "/design/themes/#{@theme.id}"
+    assert_select "[data-controller~='design--reload']", count: 0
+    assert_select "form[action$='/check'] button:not([disabled])"
+
+    @theme.update_columns(check_result: @theme.check_result.merge("status" => "checked", "publishing" => true, "queued_at" => 16.minutes.ago.iso8601))
+    get "/design/themes/#{@theme.id}"
+    assert_select "[data-controller~='design--reload']", count: 0
+    assert_select "form[action$='/publication'] button"
+  end
+
+  test "Check stays offered while a check runs, and replaces a stuck publish" do
+    check!
+    @theme.update_columns(check_result: @theme.check_result.merge("publishing" => true, "queued_at" => Time.current.iso8601))
+    get "/design/themes/#{@theme.id}"
+    assert_select "[data-controller~='design--reload']"
+    assert_select "form[action$='/check'] button:not([disabled])"
+    assert_select "form[action$='/publication']", count: 0
+
+    post "/design/themes/#{@theme.id}/check"
+    result = @theme.reload.check_result
+    assert_equal "queued", result["status"]
+    refute result["publishing"]
+    assert result["queued_at"]
+  end
+
+  test "Publish is refused while a publish is under way" do
+    check!
+    post "/design/themes/#{@theme.id}/publication"
+    assert @theme.reload.check_result["publishing"]
+    assert @theme.check_result["queued_at"]
+    assert_no_enqueued_jobs(only: Design::ThemePublishJob) { post "/design/themes/#{@theme.id}/publication" }
+    assert_redirected_to "/design/themes/#{@theme.id}"
+    assert_equal I18n.t("design.publishing.publish_in_flight"), flash[:alert]
+  end
+
+  test "a publish that fails says so and offers Check again" do
+    check!
+    post "/design/themes/#{@theme.id}/publication"
+    @theme.base_paragraph_styles.find_by(name: "body").update!(font_size: 11.5) # changed before the job runs
+    perform_enqueued_jobs
+    result = @theme.reload.check_result
+    assert_equal false, result["publishing"]
+    assert_equal I18n.t("design.publishing.refusal.changed"), result["publish_error"]
+    refute @theme.published?
+    get "/design/themes/#{@theme.id}"
+    assert_select "p", text: /#{I18n.t("design.publishing.publish_failed")}/
+    assert_select "[data-controller~='design--reload']", count: 0
+    assert_select "form[action$='/check'] button:not([disabled])"
+  end
+
+  test "a published design is not published again" do
+    published!
+    post "/design/themes/#{@theme.id}/publication"
+    assert_response :forbidden
+  end
+
+  test "a theme made invalid elsewhere can still be checked" do
+    other = Design::Theme.create!(name: "#{@theme.name} 2", locale: @theme.locale, user_id: @theme.user_id, book_id: @theme.book_id)
+    @theme.update_columns(name: other.name, book_types: %w[picture_book]) # a name clash and a misfit, written around validations
+    refute @theme.reload.valid?
+    post "/design/themes/#{@theme.id}/check"
+    assert_redirected_to "/design/themes/#{@theme.id}"
+    perform_enqueued_jobs
+    assert_equal "checked", @theme.reload.check_result["status"]
+  end
+
+  test "a job that ends after the design was published leaves it alone" do
+    published!
+    @theme.update_columns(check_result: { "status" => "checked", "publishing" => true })
+    Design::ThemePublishJob.perform_now(@theme)
+    Design::ThemeCheckJob.perform_now(@theme)
+    assert_equal({ "status" => "checked", "publishing" => true }, @theme.reload.check_result)
   end
 end
