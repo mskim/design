@@ -57,12 +57,22 @@ class Design::ThemeCheckLayoutTest < ActiveSupport::TestCase
     end
   end
 
+  # The fixture's copyright asks for smShinShinMyungjoP Bold; a font folder holding only its W30
+  # (copied from the machine's) makes the layout fall back, whatever else the machine has.
+  FAMILY_FILE = "smShinShinMyungjoP-30.ttf"
+
   test "a missing font style lays out with a warning, not an error" do
     designcraft_cli!
+    source = File.join(DesignCraftRb.font_dir.to_s, FAMILY_FILE)
+    skip "#{FAMILY_FILE} is not in the font folder (#{DesignCraftRb.font_dir.inspect})" unless File.file?(source)
     theme = Design::ThemeImportService.new(LEGACY).import!
-    copyright = Design::ThemeCheck::Layout.new.call({ "152x225" => materializer(theme, "152x225") }).dig("152x225", "copyright")
-    assert_equal [], copyright["errors"]
-    assert copyright["warnings"].any? { it.start_with?("Missing font style") }, copyright["warnings"].inspect
+    Dir.mktmpdir("fonts") do |fonts|
+      FileUtils.cp(source, fonts)
+      grid = Design::ThemeCheck::Layout.new.call({ "152x225" => materializer(theme, "152x225") }, font_dir: fonts)
+      copyright = grid.dig("152x225", "copyright")
+      assert_equal [], copyright["errors"]
+      assert_includes copyright["warnings"], "Missing font style: smShinShinMyungjoP Bold (using smShinShinMyungjoP W30)"
+    end
   end
 
   test "the fixture Classic lays out at its own size and A4" do

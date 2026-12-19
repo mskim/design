@@ -109,7 +109,7 @@ class Design::ThemePublishingFlowTest < ActionDispatch::IntegrationTest
     @theme.update_columns(check_result: @theme.check_result.merge("status" => "checking", "queued_at" => 16.minutes.ago.iso8601))
     get "/design/themes/#{@theme.id}"
     assert_select "[data-controller~='design--reload']", count: 0
-    assert_select "form[action$='/check'] button:not([disabled])"
+    assert_select "form[action$='/check'] button", text: I18n.t("design.publishing.run_check")
 
     @theme.update_columns(check_result: @theme.check_result.merge("status" => "checked", "publishing" => true, "queued_at" => 16.minutes.ago.iso8601))
     get "/design/themes/#{@theme.id}"
@@ -117,12 +117,12 @@ class Design::ThemePublishingFlowTest < ActionDispatch::IntegrationTest
     assert_select "form[action$='/publication'] button"
   end
 
-  test "Check stays offered while a check runs, and replaces a stuck publish" do
+  test "while a publish runs the page reloads and offers Check, not Publish; Check replaces the publish" do
     check!
     @theme.update_columns(check_result: @theme.check_result.merge("publishing" => true, "queued_at" => Time.current.iso8601))
     get "/design/themes/#{@theme.id}"
     assert_select "[data-controller~='design--reload']"
-    assert_select "form[action$='/check'] button:not([disabled])"
+    assert_select "form[action$='/check'] button", text: I18n.t("design.publishing.run_check")
     assert_select "form[action$='/publication']", count: 0
 
     post "/design/themes/#{@theme.id}/check"
@@ -154,7 +154,7 @@ class Design::ThemePublishingFlowTest < ActionDispatch::IntegrationTest
     get "/design/themes/#{@theme.id}"
     assert_select "p", text: /#{I18n.t("design.publishing.publish_failed")}/
     assert_select "[data-controller~='design--reload']", count: 0
-    assert_select "form[action$='/check'] button:not([disabled])"
+    assert_select "form[action$='/check'] button", text: I18n.t("design.publishing.run_check")
   end
 
   test "a published design is not published again" do
@@ -272,5 +272,8 @@ class Design::ThemePublishingFlowTest < ActionDispatch::IntegrationTest
     patch "/design/themes/#{@theme.id}", params: { theme: { name: @theme.name, book_types: [ "", "picture_book" ] } }
     assert_equal %w[novel essay], @theme.reload.book_types
     assert_match(/picture_book/, flash[:alert])
+
+    patch "/design/themes/#{@theme.id}", params: { theme: { name: @theme.name, book_types: [ "" ] } } # every box cleared
+    assert_equal [], @theme.reload.book_types
   end
 end
