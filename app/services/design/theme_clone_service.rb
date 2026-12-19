@@ -28,6 +28,9 @@ module Design
         new_theme.book_id = @book_id
         new_theme.source_theme_id = (@source.id if @book_id)
         new_theme.imported_at = nil
+        # A copy is a new draft (spec 2026-12-19 D2: "copy to new draft" is the way on from a
+        # published design): its own check and publish start empty.
+        new_theme.assign_attributes(state: "draft", check_result: nil, checked_at: nil, published_at: nil, design_sha256: nil)
         new_theme.name = @book_id ? (@requested_name.presence&.strip || @source.name) : unique_name
         new_theme.save!
 

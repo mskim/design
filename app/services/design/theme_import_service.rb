@@ -4,6 +4,8 @@ module Design
   class ThemeImportService
     SUPPORTED_SCHEMA_VERSION = 4
     class UnsupportedSchemaVersion < StandardError; end
+    # A published design is final (spec 2026-12-19 D2): an import doesn't overwrite it.
+    class PublishedTheme < StandardError; end
 
     def self.import_all(dir = Rails.root.join("db/themes_source"))
       Dir.glob(File.join(dir, "*.book_design")).sort.map { |path| new(path).import! }
@@ -72,6 +74,7 @@ module Design
       slug = row["name"].to_s.parameterize
       locale = row["locale"].presence || "ko"
       theme = Design::Theme.system_themes.find_or_initialize_by(name: slug, locale: locale)
+      raise PublishedTheme, "#{theme.name} (#{locale}) is published; a published design never changes" if theme.published?
       theme.assign_attributes(
         base_body_font: row["base_body_font"],
         base_body_font_size: row["base_body_font_size"],

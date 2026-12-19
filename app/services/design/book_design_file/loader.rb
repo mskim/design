@@ -76,6 +76,7 @@ module Design
       def upsert_theme
         theme = matching_theme
         raise NameTaken, "a design named #{name.inspect} (#{locale}) already exists" if theme && @create_only
+        raise Error, "#{name} (#{locale}) is published; a published design never changes — import it under another name" if theme&.published?
 
         theme ||= Design::Theme.system_themes.new(locale: locale)
         theme.assign_attributes(name: name, imported_at: Time.current, source_file: File.basename(@package.path), **theme_row)

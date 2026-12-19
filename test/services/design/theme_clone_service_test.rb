@@ -263,4 +263,17 @@ class Design::ThemeCloneServiceTest < ActiveSupport::TestCase
 
     assert_raises(ArgumentError) { Design::ThemeCloneService.new(@source, user: @user, paper_size: ps).clone }
   end
+
+  test "a copy of a published design is a new draft with no check" do
+    source = Design::ThemeImportService.new(Rails.root.join("test/fixtures/files/sample.book_design")).import!
+    source.update!(book_types: %w[novel], size_overrides: { "210x297" => { "page" => { "body_line_count" => 38 } } })
+    source.update!(state: "published", published_at: Time.current, design_sha256: "abc",
+                   check_result: { "status" => "checked" }, checked_at: Time.current)
+
+    copy = Design::ThemeCloneService.new(source, user: nil, name: "Classic 2").clone
+    assert_equal [ "draft", nil, nil, nil, nil ],
+                 [ copy.state, copy.check_result, copy.checked_at, copy.published_at, copy.design_sha256 ]
+    assert_equal %w[novel], copy.book_types
+    assert_equal source.size_overrides, copy.size_overrides
+  end
 end

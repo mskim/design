@@ -276,4 +276,11 @@ class Design::BookDesignFileTest < ActiveSupport::TestCase
     File.binwrite(inner, inner_page_bytes(document))
     DesignCraftRb::BookDesign::Package.write(name: name, inner_page: inner, manifest: manifest, to: File.join(@dir, "out"))
   end
+
+  test "a package never overwrites a published design" do
+    theme = Design::BookDesignFile.import(write_file("Fixed"), font_dir: false)
+    theme.update_columns(state: "published")
+    error = assert_raises(Design::BookDesignFile::Error) { Design::BookDesignFile.import(write_file("Fixed"), font_dir: false) }
+    assert_match(/published/, error.message)
+  end
 end

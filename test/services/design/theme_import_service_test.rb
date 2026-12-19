@@ -327,4 +327,11 @@ class Design::ThemeImportServiceTest < ActiveSupport::TestCase
   ensure
     file&.close!
   end
+
+  test "an import never overwrites a published design" do
+    path = Rails.root.join("test/fixtures/files/sample.book_design")
+    theme = Design::ThemeImportService.new(path).import!
+    theme.update_columns(state: "published")
+    assert_raises(Design::ThemeImportService::PublishedTheme) { Design::ThemeImportService.new(path).import! }
+  end
 end
