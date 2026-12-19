@@ -13,6 +13,9 @@ module Design
     # area over the body's leading, base styles from the book's styles mapped to roles
     # (manifest `styles`), every doc type from the defaults (PaperSizeSeeder).
     #
+    # A v6 package's design.yml (DesignReader) gives the rows and the theme's kind, book types and
+    # size overrides; its inner book is not read.
+    #
     # Either way it ends as an import does: default table and cell styles seeded, doc-type
     # rows compacted, the theme's .db exported. A system theme of the same name (NFC) and
     # locale is updated in place, keeping its id, which books' design_theme_<id> refer to; for
@@ -68,10 +71,17 @@ module Design
 
       private
 
-      # The exporter's rows (Exporter#theme_attributes), or nil.
-      def theme_attributes = @package.manifest["theme"]
+      # The rows to apply: a v6 package's design.yml (DesignReader), else the exporter's rows in
+      # the manifest (Exporter#theme_attributes), or nil (derive from the inner book).
+      def theme_attributes
+        return @theme_attributes if defined?(@theme_attributes)
 
-      def page_size_mm = @page_size_mm ||= BookDesignFile.page_size_mm(@package.document)
+        @theme_attributes = reader ? reader.theme_attributes : @package.manifest["theme"]
+      end
+
+      def reader = (@reader ||= DesignReader.new(@package.design) if @package.v6?)
+
+      def page_size_mm = @page_size_mm ||= reader ? reader.page_size_mm : BookDesignFile.page_size_mm(@package.document)
 
       def upsert_theme
         theme = matching_theme
@@ -79,7 +89,8 @@ module Design
         raise Error, "#{name} (#{locale}) is published; a published design never changes — import it under another name" if theme&.published?
 
         theme ||= Design::Theme.system_themes.new(locale: locale)
-        theme.assign_attributes(name: name, imported_at: Time.current, source_file: File.basename(@package.path), **theme_row)
+        theme.assign_attributes(name: name, imported_at: Time.current, source_file: File.basename(@package.path), **theme_row,
+                                **(reader&.theme_columns || {}).symbolize_keys)
         theme.save!
         theme
       end

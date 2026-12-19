@@ -277,6 +277,24 @@ class Design::BookDesignFileTest < ActiveSupport::TestCase
     DesignCraftRb::BookDesign::Package.write(name: name, inner_page: inner, manifest: manifest, to: File.join(@dir, "out"))
   end
 
+  def write_v6(name, design)
+    inner = File.join(@dir, "inner_page.designcraft")
+    File.binwrite(inner, inner_page_bytes)
+    DesignCraftRb::BookDesign::Package.write(name: name, inner_page: inner, design: design, filename: name.parameterize,
+                                             manifest: manifest.except("version").merge("locale" => "ko"), to: File.join(@dir, "out"))
+  end
+
+  test "a v6 package imports through its design.yml and writes the same design.yml back" do
+    source = Design::BookDesignFile.import(LEGACY)
+    source.update!(book_types: %w[novel essay], size_overrides: { "210x297" => { "page" => { "body_line_count" => 38 } } })
+    design = Design::BookDesignFile::DesignWriter.new(source).design
+
+    copy = Design::BookDesignFile.import(write_v6("Classic Copy", design), font_dir: false)
+    refute_equal source.id, copy.id
+    assert_equal [ "Classic Copy", "ko", %w[novel essay] ], [ copy.name, copy.locale, copy.book_types ]
+    assert_equal Design::BookDesignFile::DesignWriter.new(source).to_h, Design::BookDesignFile::DesignWriter.new(copy).to_h
+  end
+
   test "a package never overwrites a published design" do
     theme = Design::BookDesignFile.import(write_file("Fixed"), font_dir: false)
     theme.update_columns(state: "published")
