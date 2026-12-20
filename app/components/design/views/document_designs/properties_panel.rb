@@ -504,7 +504,7 @@ module Design
 
         # URL helpers — isolated so tests can override with define_singleton_method stubs
         def form_action_url
-          helpers.theme_paper_size_document_design_path(@theme, @paper_size, @document_design)
+          helpers.theme_paper_size_document_design_path(@theme, @paper_size, @document_design, size: @sized&.key)
         end
 
         def preview_url

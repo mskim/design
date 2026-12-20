@@ -101,6 +101,13 @@ class Design::SampleContentsTest < ActionDispatch::IntegrationTest
   end
 
   # Spec 2026-12-19 §6: the editor at a derived size links here with size=<key>; every way back keeps it.
+  test "a derived size is dropped on the way back to a design on a legacy second paper size" do
+    other = @theme.paper_sizes.create!(allow_another_size: true, size_name: "국판", width_mm: 148, height_mm: 210)
+    dd = other.document_designs.create!(doc_type: "chapter")
+    patch design.theme_sample_content_path(@theme, "chapter"), params: { content: "# [chapter] x\n\ny\n", return_to: dd.id, size: "210x297" }
+    assert_redirected_to design.edit_theme_paper_size_document_design_path(@theme, other, dd)
+  end
+
   test "a derived size the editor was showing is kept on the way back; one the theme doesn't offer is dropped" do
     get design.edit_theme_sample_content_path(@theme, "chapter", return_to: @dd.id, size: "210x297")
     assert_select "form[action=?] input[type=hidden][name=size][value='210x297']", design.theme_sample_content_path(@theme, "chapter")

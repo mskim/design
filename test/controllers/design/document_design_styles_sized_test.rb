@@ -88,6 +88,30 @@ class Design::DocumentDesignStylesSizedTest < ActionDispatch::IntegrationTest
     assert_equal before, row.reload.attributes
   end
 
+  test "a 🔗 group and the reverts at a size leave the doc type's own row as it is" do
+    row = @chapter.paragraph_styles.create!(name: "body", font_size: 11, border_top_thickness: 2)
+    before = row.reload.attributes
+    values = Design::ParagraphStyle::BORDER_THICKNESS_FIELDS.index_with("1")
+    stub_preview do
+      patch field_path("body"), params: { values: values }, headers: STREAM
+      patch field_path("body"), params: { field: "font_size", value: "12" }, headers: STREAM
+      delete field_path("body"), params: { fields: values.keys }, headers: STREAM
+      delete field_path("body"), params: { field: "font_size" }, headers: STREAM
+    end
+    assert_response :success
+    assert_equal({}, @theme.reload.size_overrides)
+    assert_equal before, row.reload.attributes
+  end
+
+  test "a published theme's styles are final at a size too" do
+    @theme.update!(state: "published", published_at: Time.current, design_sha256: "x")
+    patch field_path, params: { field: "font_size", value: "40" }, headers: STREAM
+    assert_response :forbidden
+    delete field_path, params: { field: "font_size" }, headers: STREAM
+    assert_response :forbidden
+    assert_equal({}, @theme.reload.size_overrides)
+  end
+
   test "a value the row takes but the design file refuses is a 422 that keeps what was typed" do
     original = Design::SizeOverrides.instance_method(:set_style!)
     Design::SizeOverrides.define_method(:set_style!) { |*| raise Design::SizeOverrides::Invalid, [ "nope" ] }

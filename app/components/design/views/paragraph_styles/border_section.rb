@@ -74,7 +74,7 @@ module Design
           state = border_state.group_state(group, border_field_states)
           active = @editable && state != :inherited
           error = Array(@field_errors[group]).first
-          div(class: "flex min-w-0 flex-col",
+          div(class: "flex min-w-0 flex-col", title: (I18n.t("design.sizes.only", size: @sized.label) if state == :size_only),
               data: { link_group: group, link_fields: border_state.fields(group).join(" "), state: state.to_s }) do
             div(class: "flex min-w-0 items-center gap-1") do
               span(class: "h-1.5 w-1.5 shrink-0 rounded-full #{StyleField::DOT.fetch(state)}",

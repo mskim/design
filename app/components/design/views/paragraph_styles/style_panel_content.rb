@@ -136,7 +136,8 @@ module Design
                data: { style_chip: true }) do
             plain @name
             if changed.any?
-              span(class: "text-blue-600", title: I18n.t("design.style_panel.has_changes"), data: { changed_marker: true }) { "+" }
+              span(class: (@sized ? "text-amber-700" : "text-blue-600"), title: I18n.t("design.style_panel.has_changes"),
+                   data: { changed_marker: true }) { "+" }
             end
           end
         end
@@ -199,7 +200,7 @@ module Design
                   class: "min-w-0 rounded-lg border #{GROUP_BOX_CLASS} px-3 pb-3 pt-1.5") do
             summary(class: "inline-flex cursor-pointer select-none items-center gap-1.5 rounded px-2 py-0.5 text-sm font-semibold #{GROUP_LEGEND_CLASS}") do
               plain I18n.t("design.style_panel.sections.#{key}")
-              span(class: "h-1.5 w-1.5 rounded-full bg-blue-600", data: { section_dot: true }) if has_change
+              span(class: "h-1.5 w-1.5 rounded-full #{@sized ? 'bg-amber-500' : 'bg-blue-600'}", data: { section_dot: true }) if has_change
             end
             div(class: "mt-2") { section_body(key, fields) }
           end
@@ -280,11 +281,7 @@ module Design
           end
         end
 
-        def with_unit(text, unit)
-          suffix = Design::Views::Inputs::NumberField.suffix_for(unit)
-          return text unless suffix
-          unit == :lines ? "#{text} #{suffix}" : "#{text}#{suffix}"
-        end
+        def with_unit(text, unit) = Design::Views::Inputs::NumberField.with_unit(text, unit)
 
         def source_label = I18n.t(chapter? ? "design.style_panel.from_theme" : "design.style_panel.from_chapter")
       end

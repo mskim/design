@@ -17,7 +17,7 @@ module Design
         def view_template
           # Host buttons for this design (book_design: its sample as .designcraft / IDML) — the
           # default size's, at any size.
-          shell(title: title, action_slot: :document_design_edit,
+          shell(title: page_title, action_slot: :document_design_edit,
                 action_context: { theme: @theme, paper_size: @paper_size, document_design: @document_design },
                 sidebar: design_sidebar(@theme, @paper_size, @document_design, size: @sized&.key)) do
             div(class: "px-6 py-8 flex flex-col gap-8") do
@@ -25,7 +25,7 @@ module Design
                 theme: @theme, paper_size: @paper_size, document_design: @document_design, sized: @sized
               )
 
-              h1(class: "text-2xl font-semibold text-slate-900") { title }
+              h1(class: "text-2xl font-semibold text-slate-900") { page_title }
               derived_size_note(@sized) if @sized
 
               div(class: "flex flex-col lg:flex-row gap-6") do
@@ -43,7 +43,7 @@ module Design
 
         private
 
-        def title
+        def page_title
           label = doc_type_label(@document_design.doc_type)
           @sized ? "#{label} · #{@sized.label}" : label
         end

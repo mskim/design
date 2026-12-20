@@ -38,11 +38,13 @@ module Design
     end
 
     # The derived size the editor was showing (size=<key>, spec 2026-12-19 §6): kept only when
-    # the theme offers it and it isn't the default size; anything else is dropped.
+    # the theme offers it, it isn't the default size, and the design returned to is on the default
+    # paper size (a derived size is the default size's design; elsewhere the editor 404s it).
     def return_size
       return @return_size if defined?(@return_size)
       key = params[:size]
-      @return_size = (key if key.is_a?(String) && key != @theme.size_key && @theme.offered_size_keys.include?(key))
+      on_default = return_design.nil? || return_design.paper_size_id == @theme.default_paper_size&.id
+      @return_size = (key if key.is_a?(String) && on_default && key != @theme.size_key && @theme.offered_size_keys.include?(key))
     end
 
     def return_url

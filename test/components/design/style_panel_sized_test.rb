@@ -51,10 +51,21 @@ class Design::StylePanelSizedTest < ActiveSupport::TestCase
     end
   end
 
-  test "a 🔗 group the size sets is size_only" do
+  test "a 🔗 group the size sets is size_only, titled with the size's name" do
     Design::SizeOverrides.new(@theme, A4).set_style!("chapter", "body", Design::ParagraphStyle::BORDER_THICKNESS_FIELDS.index_with("1"))
-    doc = content("body")
-    assert_equal "size_only", doc.at_css("[data-link-group='border_thickness']")["data-state"]
+    I18n.with_locale(:ko) do
+      row = content("body").at_css("[data-link-group='border_thickness']")
+      assert_equal [ "size_only", "A4만" ], [ row["data-state"], row["title"] ]
+    end
+  end
+
+  test "what the size sets marks the chip and its section in amber" do
+    Design::SizeOverrides.new(@theme, A4).set_style!("chapter", "title", "font_size" => "40")
+    doc = content
+    assert doc.at_css("[data-changed-marker].text-amber-700")
+    assert doc.at_css("[data-section] [data-section-dot].bg-amber-500")
+    default = Nokogiri::HTML.fragment(Content.new(document_design: @chapter, style_name: "title").call)
+    assert_nil default.at_css("[data-changed-marker].text-amber-700")
   end
 
   test "the default size's panel is unchanged (no size)" do

@@ -93,7 +93,7 @@ module Design
         def margin_field(f, label_key)
           label = txt(label_key)
           render StyleField.new(field: f, state: margin_state(f), label: label, source: size_source(f),
-                                parent_text: (display(@sized.base_page(f)) if @sized), error: error(f),
+                                parent_text: (with_unit(display(@sized.base_page(f)), :mm) if @sized), error: error(f),
                                 editable: @editable, revert_label: txt("revert_margin", field: label)) do
             number(f, label: label, unit: :mm, step: 0.1, min: 0, value: shown(f, margin_value(f)),
                    placeholder: (display(@sized.base_page(f)) if @sized))
@@ -155,7 +155,7 @@ module Design
           group_box("body", txt("body")) do
             p(class: "mb-2 text-xs text-slate-500", data: { scope: true }) { I18n.t("design.sizes.only", size: @sized.label) }
             render StyleField.new(field: f, state: override.nil? ? :inherited : :size_only, label: label,
-                                  source: size_source(f), parent_text: rule, error: error(f), editable: @editable,
+                                  source: size_source(f), parent_text: with_unit(rule, :lines), error: error(f), editable: @editable,
                                   revert_label: txt("revert_margin", field: label)) do
               number(f, label: label, unit: :lines, step: 1, min: DesignCraftRb::BookDesign::HouseRules::MIN_BODY_LINES,
                      max: Design::DocumentDesign::MAX_BODY_LINES, value: shown(f, override), placeholder: rule)
@@ -210,6 +210,8 @@ module Design
 
         # After a 422, the value the user tried; otherwise the stored one.
         def shown(f, stored) = @attempted.key?(f) ? @attempted[f].to_s : display(stored)
+
+        def with_unit(text, unit) = Design::Views::Inputs::NumberField.with_unit(text, unit)
 
         def display(value)
           case value

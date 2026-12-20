@@ -156,8 +156,9 @@ class Design::PageSectionTest < ActiveSupport::TestCase
       doc = sized_content
       assert_nil input(doc, "top_margin_mm")["value"]
       assert_equal "23.8", input(doc, "top_margin_mm")["placeholder"]
-      assert_equal [ "inherited", "A4 규칙 값: 23.8" ], [ field(doc, "top_margin_mm")["data-state"], field(doc, "top_margin_mm")["title"] ]
+      assert_equal [ "inherited", "A4 규칙 값: 23.8mm" ], [ field(doc, "top_margin_mm")["data-state"], field(doc, "top_margin_mm")["title"] ]
       assert_equal "40", input(doc, "body_line_count")["placeholder"]
+      assert_equal "A4 규칙 값: 40 줄", field(doc, "body_line_count")["title"]
       assert_includes doc.at_css("[data-page-size-summary]").text, "A4 210 × 297 mm"
     end
   end

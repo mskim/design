@@ -124,6 +124,25 @@ class Design::DocumentDesignPagesSizedTest < ActionDispatch::IntegrationTest
   test "columns and gutter are the default size's" do
     patch field_path, params: { field: "column_count", value: "2" }, headers: STREAM
     assert_response :forbidden
+    patch field_path, params: { field: "gutter", value: "12" }, headers: STREAM
+    assert_response :forbidden
+  end
+
+  test "the binding margin goes into margins.binding" do
+    before = @ps.reload.binding_margin_mm
+    stub_preview { patch field_path, params: { field: "binding_margin_mm", value: "9" }, headers: STREAM }
+    assert_response :success
+    assert_equal({ "margins" => { "binding" => 9.0 } }, page)
+    assert_equal before, @ps.reload.binding_margin_mm
+  end
+
+  test "a published theme's page is final at a size too" do
+    @theme.update!(state: "published", published_at: Time.current, design_sha256: "x")
+    patch field_path, params: { field: "top_margin_mm", value: "30" }, headers: STREAM
+    assert_response :forbidden
+    delete field_path, params: { field: "top_margin_mm" }, headers: STREAM
+    assert_response :forbidden
+    assert_equal({}, @theme.reload.size_overrides)
   end
 
   test "a size the theme doesn't offer is a 404" do

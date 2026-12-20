@@ -60,6 +60,14 @@ module Design
           end
         end
 
+        # A value as a tooltip reads it: "31.5pt", "23.8mm", "40 줄".
+        def self.with_unit(text, unit)
+          suffix = suffix_for(unit)
+          return text if suffix.nil? || text.blank?
+
+          unit == :lines ? "#{text} #{suffix}" : "#{text}#{suffix}"
+        end
+
         def view_template
           div(class: wrapper_class, data: controller_data) do
             label(for: @id, class: label_class, data: { "design--scrub-input-target": "handle", action: HANDLE_ACTIONS }) { @label }

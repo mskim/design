@@ -49,6 +49,14 @@ class Design::DocumentDesignsSizedTest < ActionDispatch::IntegrationTest
     assert_select "a[href=?]", design.edit_theme_sample_content_path(@theme, "chapter", return_to: @chapter.id, size: A4)
   end
 
+  test "the tabs form at A4 posts with the size, and the server refuses it there" do
+    get edit_path(size: A4)
+    action = design.theme_paper_size_document_design_path(@theme, @ps, @chapter, size: A4)
+    assert_select "form[action=?]", action
+    patch action, params: { document_design: { heading_height_in_lines: "3" } }
+    assert_response :forbidden
+  end
+
   test "the Object section is the default size's" do
     patch design.field_theme_paper_size_document_design_object_path(@theme, @ps, @copyright, size: A4),
           params: { field: "text_box_grid_width", value: "5" }, headers: { "Accept" => "text/vnd.turbo-stream.html" }
