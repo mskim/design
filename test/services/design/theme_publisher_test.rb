@@ -46,6 +46,16 @@ class Design::ThemePublisherTest < ActiveSupport::TestCase
     refute File.exist?(@theme.published_path)
   end
 
+  test "a draft that got an image after its clean check is refused, and stays a draft" do
+    clean_check!
+    @theme.document_designs.find_by!(doc_type: "chapter").heading_bg_image.attach(
+      io: File.open(Rails.root.join("test/fixtures/files/white-rabbit.webp")), filename: "bg.webp", content_type: "image/webp")
+    error = assert_raises(Design::ThemePublisher::NotPublishable) { publisher.publish! }
+    assert_equal I18n.t("design.publishing.refusal.images_not_yet", doc_type: "chapter"), error.message
+    refute @theme.reload.published?
+    refute File.exist?(@theme.published_path)
+  end
+
   test "a published file is never replaced" do
     clean_check!
     FileUtils.mkdir_p(Design.published_dir)

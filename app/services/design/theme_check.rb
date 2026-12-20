@@ -27,6 +27,13 @@ module Design
         [ BD::DesignFile.parse(yaml), BD::DesignFile.sha256(yaml) ]
       end
 
+      # The doc types (of any paper size) whose design has an image. design.yml carries none yet,
+      # so a design with one can't be published (Check and Publish both refuse).
+      def image_doc_types(theme)
+        theme.document_designs.includes(heading_bg_image_attachment: :blob)
+             .select { it.heading_bg_image.attached? }.map(&:doc_type).uniq
+      end
+
       # The SHA-256 of the design.yml the draft writes now; nil when it can't be written.
       def design_sha256(theme)
         written(theme).last
@@ -54,6 +61,7 @@ module Design
       # A missing chapter is the error above, not also a warning.
       (BookDesignFile::Exporter::DOC_TYPES - design.doc_types.keys - %w[chapter]).each { @warnings << "#{it}: #{t('no_design')}" }
       check_fonts(design)
+      check_images
       @sizes = BD::Resolver.offered_sizes(design)
       materializers = @sizes.to_h { [ it, materialize(design, it) ] }.compact
       @grid = materializers.empty? ? {} : @layout.call(materializers, font_dir: @font_dir)
@@ -91,6 +99,11 @@ module Design
 
       present = Dir[File.join(@font_dir, "*.{ttf,otf,ttc,otc,TTF,OTF,TTC,OTC}")].map { File.basename(it, ".*") }
       (design.fonts - present).each { @warnings << t("missing_font", font: it) }
+    end
+
+    # Images aren't in design.yml yet: publishing would lose them silently.
+    def check_images
+      self.class.image_doc_types(@theme).each { @errors << t("images_not_yet", doc_type: it) }
     end
 
     def materialize(design, size)

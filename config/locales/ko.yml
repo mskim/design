@@ -31,7 +31,9 @@ ko:
         file_taken: "같은 파일 이름으로 «%{name}»(%{owner}) 디자인이 이미 게시되어 있습니다. 다른 이름으로 게시하세요"
         system_owner: "시스템"
         cannot_link: "게시 폴더에 파일을 둘 수 없습니다: %{error}"
+        images_not_yet: "%{doc_type}: 이미지는 아직 게시할 수 없습니다. 이미지를 빼고 다시 확인하세요"
       check:
+        images_not_yet: "%{doc_type}: 이미지는 아직 게시할 수 없습니다. 이미지를 빼고 다시 확인하세요"
         no_book_types: "이 디자인을 쓸 책 종류를 고르세요"
         no_chapter: "장(chapter) 디자인이 없습니다"
         no_design: "디자인이 없습니다"

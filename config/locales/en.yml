@@ -31,7 +31,9 @@ en:
         file_taken: "«%{name}» (%{owner}) is already published under this file name: publish under another name"
         system_owner: "system"
         cannot_link: "The published folder can't hold the file: %{error}"
+        images_not_yet: "%{doc_type}: Images can't be published yet. Remove the image and check again"
       check:
+        images_not_yet: "%{doc_type}: Images can't be published yet. Remove the image and check again"
         no_book_types: "Choose the book types this design is for"
         no_chapter: "The design has no chapter"
         no_design: "no design"

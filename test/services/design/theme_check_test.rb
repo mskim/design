@@ -44,6 +44,19 @@ class Design::ThemeCheckTest < ActiveSupport::TestCase
     assert_equal 1, result.dig("grid", "210x297", "chapter", "pages")
   end
 
+  def attach_image!(doc_type = "chapter")
+    dd = @theme.document_designs.find_by!(doc_type: doc_type)
+    dd.heading_bg_image.attach(io: File.open(Rails.root.join("test/fixtures/files/white-rabbit.webp")), filename: "bg.webp", content_type: "image/webp")
+  end
+
+  test "a design with an image is an error naming the doc type, until images can be published" do
+    assert_empty check["errors"]
+    attach_image!
+    I18n.with_locale(:ko) { assert_includes check["errors"], I18n.t("design.publishing.check.images_not_yet", doc_type: "chapter") }
+    I18n.with_locale(:en) { assert_includes check["errors"], I18n.t("design.publishing.check.images_not_yet", doc_type: "chapter") }
+    assert_match(/chapter/, I18n.t("design.publishing.check.images_not_yet", doc_type: "chapter"))
+  end
+
   test "a design for no book types is an error" do
     @theme.update!(book_types: [])
     assert_includes check["errors"], I18n.t("design.publishing.check.no_book_types")

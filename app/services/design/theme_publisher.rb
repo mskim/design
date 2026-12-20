@@ -29,6 +29,8 @@ module Design
       return t(:published) if @theme.published?
       return t(:not_checked) unless result["status"] == "checked"
       return t(:check_errors) if Array(result["errors"]).any?
+      images = Design::ThemeCheck.image_doc_types(@theme)
+      return t(:images_not_yet, doc_type: images.join(", ")) if images.any?
       return t(:changed) unless sha && result["design_sha256"] == sha
       return name_taken if File.exist?(@theme.published_path)
 
