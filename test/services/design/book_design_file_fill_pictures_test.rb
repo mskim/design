@@ -82,8 +82,33 @@ class Design::BookDesignFileFillPicturesTest < ActiveSupport::TestCase
   end
 
   test "bytes that don't match their reference are refused" do
-    assert_raises(Design::BookDesignFile::Error) do
-      Design::BookDesignFile.fill!(blank_theme, design, images: { @ref => @heading, @heading_ref => @heading })
+    fill = ->(images) { assert_raises(Design::BookDesignFile::Error) { Design::BookDesignFile.fill!(blank_theme, design, images: images) } }
+    assert_equal "#{@ref}: a SVG named .png", fill.({ @ref => @heading, @heading_ref => @heading }).message
+    assert_equal "#{@ref}: its bytes do not hash to its name", fill.({ @ref => png_bytes(9, 6), @heading_ref => @heading }).message
+    assert_equal "#{@ref}: missing", fill.({ @heading_ref => @heading }).message
+  end
+
+  test "an image source that raises is a BookDesignFile::Error naming the reference" do
+    source = ->(ref) { raise BD::Package::Invalid.new("sample.book_design", [ "#{File.basename(ref)} is unsafe" ]) }
+    error = assert_raises(Design::BookDesignFile::Error) { Design::BookDesignFile.fill!(blank_theme, design, images: source) }
+    assert_match %r{\Aimages/\h{64}\.(png|svg): }, error.message
+    assert_match "is unsafe", error.message
+  end
+
+  test "a picture the row can't save is an Error, never dropped" do
+    refuse = Module.new do
+      def valid?(context = nil)
+        return super if attachment_changes.empty?
+
+        errors.add(:base, "Pictures are refused")
+        false
+      end
     end
+    Design::DocumentDesign.singleton_class.define_method(:new) { |*args, **opts, &block| super(*args, **opts, &block).extend(refuse) }
+    error = assert_raises(Design::BookDesignFile::Error) { Design::BookDesignFile.fill!(blank_theme, design, images: images) }
+    assert_match(/\A\w+\.(heading_bg_image|page_bg_image): /, error.message)
+    assert_match "Pictures are refused", error.message
+  ensure
+    Design::DocumentDesign.singleton_class.remove_method(:new)
   end
 end

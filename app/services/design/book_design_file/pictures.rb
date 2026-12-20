@@ -6,7 +6,9 @@ module Design
     # reference, images/<sha256>.<ext>, and the image source that maps a reference back to a file.
     # The SHA-256 and the format are cached in the blob's metadata ("sha256", "image_format"):
     # Active Storage's own checksum is MD5, and a blob's bytes never change. A file that is none of
-    # the four formats is cached as "none". A picture that can't be named is Unreadable.
+    # the four formats caches nothing (a later engine may take more), so it is read on each call.
+    # A picture that can't be named is Unreadable. The cache is never trusted with the shared file:
+    # a direct upload can set any metadata, so path checks the bytes against the name it copies to.
     #
     #   Pictures.refs(designs)               # => { dd => { "page_bg_image" => "images/9f…08.png" } }
     #   Pictures.of(theme).call("images/9f…08.png") # => ".../tmp/design_pictures/images/9f…08.png"
@@ -18,9 +20,6 @@ module Design
       CONTENT_TYPES = { "jpg" => "image/jpeg", "png" => "image/png", "svg" => "image/svg+xml", "pdf" => "application/pdf" }.freeze
       # The studio's file inputs: the four formats.
       ACCEPT = (CONTENT_TYPES.values + %w[.jpg .jpeg .png .svg .pdf]).join(",").freeze
-      # metadata["image_format"] of a file that is none of the four.
-      NONE = "none"
-
       # Pictures design.yml can't name: problems, [[doc_type, key, reason]], the reason
       # "unreadable" (none of the four formats) or "missing" (its file is gone).
       class Unreadable < DesignWriter::Unwritable
@@ -34,32 +33,52 @@ module Design
 
       module_function
 
-      # The blob's reference, from its cached metadata, else from its bytes (then cached).
-      # Images::UnknownFormat, or ActiveStorage::FileNotFoundError, when it can't be named.
+      # The blob's reference, from its cached metadata (when it is a reference at all), else from
+      # its bytes (then cached). Images::UnknownFormat, or ActiveStorage::FileNotFoundError, when
+      # it can't be named.
       def ref(blob)
-        sha, format = blob.metadata.values_at("sha256", "image_format")
-        raise Images::UnknownFormat, "not a JPEG, PNG, SVG or PDF" if format == NONE
-        return "#{Images::DIR}/#{sha}.#{format}" if sha && format
+        cached = "#{Images::DIR}/#{blob.metadata['sha256']}.#{blob.metadata['image_format']}"
+        return cached if Images.reference?(cached)
 
-        bytes = blob.download
-        blob.update!(metadata: blob.metadata.merge("sha256" => Digest::SHA256.hexdigest(bytes), "image_format" => Images.format(bytes) || NONE))
-        ref(blob)
+        sha, format = read(blob)
+        format or raise Images::UnknownFormat, "not a JPEG, PNG, SVG or PDF"
+        blob.update!(metadata: blob.metadata.merge("sha256" => sha, "image_format" => format))
+        "#{Images::DIR}/#{sha}.#{format}"
       end
 
       # A file holding the picture, named by its reference under tmp/design_pictures (the engine
       # and Package.write read pictures from files): copied once, through a part file renamed into
-      # place, from any storage service.
+      # place, from any storage service. Bytes that are not the ones the reference names (a blob
+      # whose metadata lies) never take the name: the cache is dropped, and Images::UnknownFormat.
       def path(blob)
-        target = root.join(ref(blob))
+        name = ref(blob)
+        target = root.join(name)
         return target.to_s if target.file?
 
         FileUtils.mkdir_p(target.dirname)
         part = target.dirname.join("#{target.basename}.#{SecureRandom.hex(6)}.part")
-        File.open(part, "wb") { |file| blob.download { file.write(it) } }
+        sha, format = File.open(part, "wb") { |file| read(blob, into: file) }
+        unless "#{Images::DIR}/#{sha}.#{format}" == name
+          blob.update!(metadata: blob.metadata.except("sha256", "image_format"))
+          raise Images::UnknownFormat, "#{name}: the picture's bytes are not the ones its name says"
+        end
         File.rename(part, target)
         target.to_s
       ensure
         FileUtils.rm_f(part) if part
+      end
+
+      # [sha256, format or nil] of the blob's bytes as they stream (copied to `into` too): only the
+      # head the format sniff looks at is kept, never the whole file.
+      def read(blob, into: nil)
+        digest = Digest::SHA256.new
+        head = +"".b
+        blob.download do |chunk|
+          digest << chunk
+          head << chunk.b.byteslice(0, Images::SVG_SNIFF - head.bytesize) if head.bytesize < Images::SVG_SNIFF
+          into&.write(chunk)
+        end
+        [ digest.hexdigest, Images.format(head) ]
       end
 
       def root = Rails.root.join("tmp", "design_pictures")
@@ -95,7 +114,6 @@ module Design
         ->(ref) { (blob = blobs[ref]) ? path(blob) : raise(Error, "#{ref}: no such picture in the design") }
       end
 
-      # The draft's image source: its default size's designs, the rows design.yml is written from.
       # A picture's bytes to attach as the reference `ref` names them (RowWriter): content type and
       # metadata from the reference, the bytes in memory (Active Storage uploads after commit, when
       # a package's unpacked files may be gone), never identified again.
@@ -105,6 +123,7 @@ module Design
           metadata: { "sha256" => File.basename(ref, ".*"), "image_format" => format } }
       end
 
+      # The draft's image source: its default size's designs, the rows design.yml is written from.
       def of(theme) = source(theme.default_paper_size ? designs_of(theme.default_paper_size) : [])
 
       # A paper size's designs with their pictures loaded.

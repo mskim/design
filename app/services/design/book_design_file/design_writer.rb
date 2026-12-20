@@ -10,8 +10,8 @@ module Design
     #
     # Pictures (a heading image, a page background) are written as their references,
     # images/<sha256>.<ext>, after the layout's columns (spec 2026-12-21 §4.2); Exporter#publish!
-    # packs their bytes. Only the default size's rows are written, so a legacy theme's other size
-    # never contributes a picture. The logo is the book's, never the design's.
+    # packs their bytes. Only the given size's rows are written (the default size unless a caller
+    # names another), so a legacy theme's other size never contributes a picture. The logo is the book's, never the design's.
     class DesignWriter
       # The draft can't be written as design.yml now: no paper size, or a picture that can't be
       # named (Pictures::Unreadable). Check, Publish, SizedView and SizeOverrides rescue this.

@@ -61,15 +61,15 @@ module Design
 
     def width_pt = width_mm * MM2PT
     def height_pt = height_mm * MM2PT
-
-    # The theme's default size: its rows are the design's (DesignWriter), pictures included. An
-    # unsaved paper size (a derived size's, materialized) never is.
-    def default_size? = persisted? && theme.default_paper_size&.id == id
     def left_margin_pt = left_margin_mm * MM2PT
     def top_margin_pt = top_margin_mm * MM2PT
     def right_margin_pt = right_margin_mm * MM2PT
     def bottom_margin_pt = bottom_margin_mm * MM2PT
     def binding_margin_pt = binding_margin_mm * MM2PT
+
+    # The theme's default size: its rows are the design's (DesignWriter), pictures included. An
+    # unsaved paper size (a derived size's, materialized) never is.
+    def default_size? = persisted? && theme.default_paper_size&.id == id
 
     def content_height_pt
       height_pt - top_margin_pt - bottom_margin_pt

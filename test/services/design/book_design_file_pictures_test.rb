@@ -29,12 +29,38 @@ class Design::BookDesignFilePicturesTest < ActiveSupport::TestCase
     assert_equal "images/#{'0' * 64}.png", Pictures.ref(blob.reload)
   end
 
-  test "a file of none of the four formats can't be named, and that too is cached" do
+  test "a file of none of the four formats can't be named, and is read again on each call" do
     blob = attach_picture!(@chapter, :page_bg_image, "GIF89a not one of the four".b).blob
     assert_raises(Images::UnknownFormat) { Pictures.ref(blob) }
-    assert_equal "none", blob.reload.metadata["image_format"]
-    blob.service.delete(blob.key) # the cached answer needs no bytes
-    assert_raises(Images::UnknownFormat) { Pictures.ref(blob) }
+    assert_nil blob.reload.metadata["image_format"] # a later engine may take more formats
+    assert_raises(Images::UnknownFormat) { Pictures.ref(blob.reload) }
+    blob.service.delete(blob.key) # nothing cached: the bytes are read again
+    assert_raises(ActiveStorage::FileNotFoundError) { Pictures.ref(blob.reload) }
+  end
+
+  test "the reference is read from the bytes as they stream, never the whole file at once" do
+    bytes = "%PDF-1.4\n".b + ("x" * (3 * Images::SVG_SNIFF)).b
+    blob = attach_picture!(@chapter, :page_bg_image, bytes).blob
+    download = blob.method(:download)
+    blob.define_singleton_method(:download) { |&chunk| chunk ? download.call(&chunk) : raise("read whole") }
+    assert_equal Images.ref(bytes), Pictures.ref(blob)
+  end
+
+  test "a blob whose metadata names another picture never takes that picture's file" do
+    real = png_bytes(7, 5)
+    real_blob = attach_picture!(@chapter, :page_bg_image, real).blob
+    target = Pictures.root.join(Images.ref(real))
+    FileUtils.rm_f(target)
+    other = @ps.document_designs.create!(doc_type: "title_page")
+    liar = attach_picture!(other, :page_bg_image, png_bytes(9, 9)).blob
+    liar.update!(metadata: liar.metadata.merge("sha256" => Digest::SHA256.hexdigest(real), "image_format" => "png"))
+
+    assert_raises(Images::UnknownFormat) { Pictures.path(liar) }
+    refute target.exist?
+    assert_empty Dir.glob("#{target}.*.part")
+    assert_equal [ nil, nil ], liar.reload.metadata.values_at("sha256", "image_format")
+    assert_equal Images.ref(png_bytes(9, 9)), Pictures.ref(liar) # named again from its bytes
+    assert_equal real, File.binread(Pictures.path(real_blob))
   end
 
   test "the picture's file is named by its reference and holds its bytes" do
@@ -43,7 +69,10 @@ class Design::BookDesignFilePicturesTest < ActiveSupport::TestCase
     path = Pictures.path(blob)
     assert_equal Rails.root.join("tmp", "design_pictures", Images.ref(bytes)).to_s, path
     assert_equal bytes, File.binread(path)
+    copied = File.stat(path)
+    blob.define_singleton_method(:download) { |*| raise "copied again" }
     assert_equal path, Pictures.path(blob)
+    assert_equal [ copied.ino, copied.mtime ], File.stat(path).then { [ it.ino, it.mtime ] }
   end
 
   test "refs: each design's attached pictures, heading first" do

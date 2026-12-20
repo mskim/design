@@ -23,6 +23,14 @@ class Design::DesignWriterPicturesTest < ActiveSupport::TestCase
     refute_match(/bg_image|page_bg_/, Design::BookDesignFile::DesignWriter.new(@theme).to_yaml)
   end
 
+  test "a picture attached and then removed leaves design.yml byte for byte as it was" do
+    before = Design::BookDesignFile::DesignWriter.new(@theme.reload).to_yaml
+    attach_picture!(@chapter, :page_bg_image, png_bytes(8, 6))
+    refute_equal before, Design::BookDesignFile::DesignWriter.new(@theme.reload).to_yaml
+    @chapter.reload.page_bg_image.purge
+    assert_equal before, Design::BookDesignFile::DesignWriter.new(@theme.reload).to_yaml
+  end
+
   test "each attached picture is written as its reference, after the columns, heading first" do
     heading, page = svg_bytes, png_bytes(8, 6)
     attach_picture!(@chapter, :page_bg_image, page)

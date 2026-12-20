@@ -54,15 +54,22 @@ module Design
       def attach_pictures(design, source)
         Pictures::KEYS.each do |key|
           ref = source[key] or next
-          design.public_send(key).attach(Pictures.attachable(ref, picture_bytes(ref)))
+          next if design.public_send(key).attach(Pictures.attachable(ref, picture_bytes(ref)))
+
+          raise Error, "#{design.doc_type}.#{key}: #{design.errors.full_messages.to_sentence}"
         end
       end
 
-      # The picture's bytes, checked against its reference; Error with no source or wrong bytes.
+      # The picture's bytes, checked against its reference; Error with no source, a source that
+      # raises, or wrong bytes.
       def picture_bytes(ref)
         raise Error, "#{ref}: a picture with no image source" unless @images
 
-        bytes = DesignCraftRb::BookDesign::Images.bytes_of(@images, ref)
+        bytes = begin
+          DesignCraftRb::BookDesign::Images.bytes_of(@images, ref)
+        rescue DesignCraftRb::BookDesign::Error => e
+          raise Error, "#{ref}: #{e.message}"
+        end
         problem = DesignCraftRb::BookDesign::Images.problem(ref, bytes)
         raise Error, problem if problem
 
