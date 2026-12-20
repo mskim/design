@@ -1,8 +1,11 @@
 module Design
   class PreviewService
+    include Design::PreviewPictures
+
     PREVIEW_DPI = 150
     MAX_PREVIEW_PAGES = 4
-    CACHE_VERSION = "v5" # bump when the stamp/JPG layout changes; old stamps become misses
+    # Bump when the stamp/JPG layout changes; old stamps become misses. v6: pictures, the logo spot.
+    CACHE_VERSION = "v6"
     # The print key's own part: bump when only print-mode output changes
     # (normal caches stay warm). v2: the binding shifts every margin-relative
     # element, not just the body text box.
@@ -228,7 +231,7 @@ module Design
       # Sub-second precision: two edits within the same second must not collide.
       parts = timestamps.map { |t| t.respond_to?(:iso8601) ? t.iso8601(6) : t.to_s }
       # Print mode adds a part (the normal key is unchanged by it).
-      parts + [ sample_content.fingerprint, designcraft_cache_part, (PRINT_CACHE_VERSION if @print_mode) ].compact
+      parts + picture_cache_parts + [ sample_content.fingerprint, designcraft_cache_part, (PRINT_CACHE_VERSION if @print_mode) ].compact
     end
 
     # DesignCraft's previews are redrawn when its layout changes (designcraft_rb's sources or
@@ -353,7 +356,8 @@ module Design
         text_box_anchor_position: dd.effective_text_box_anchor_position,
         text_box_grid_width: dd.effective_text_box_grid_width,
         text_box_grid_height: dd.effective_text_box_grid_height,
-        **({ page_bg_color: dd.page_bg_color } if dd.page_bg_color.present?)
+        **({ page_bg_color: dd.page_bg_color } if dd.page_bg_color.present?),
+        **picture_columns
       )
     end
 

@@ -54,9 +54,9 @@ class Design::PreviewServicePageTest < ActiveSupport::TestCase
 
   # The rendered line height changed (D3: the design's own body_line_count; then
   # 행간 read as leading, not as the pitch): caches stamped before are stale.
-  test "the cache key carries the v5 version" do
-    assert_equal "v5", Design::PreviewService::CACHE_VERSION
-    assert Design::PreviewService.new(@dd, paper_size: @ps).send(:cache_fingerprint).start_with?("v5:")
+  test "the cache key carries the v6 version" do
+    assert_equal "v6", Design::PreviewService::CACHE_VERSION
+    assert Design::PreviewService.new(@dd, paper_size: @ps).send(:cache_fingerprint).start_with?("v6:")
   end
 
   test "a capped chapter body carries dropcap in its style attrs; a foreword, whose cap is chapter-only, does not" do
