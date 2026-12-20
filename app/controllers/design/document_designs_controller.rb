@@ -34,5 +34,8 @@ module Design
     def set_document_design
       @document_design = @paper_size.document_designs.find(params[:document_design_id] || params[:id])
     end
+
+    # preview_jpg answers an <img>, never a page to go back from (Design::SizedRequest).
+    def size_unavailable_page? = super && action_name != "preview_jpg"
   end
 end

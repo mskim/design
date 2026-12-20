@@ -27,11 +27,28 @@ module Design
       head :forbidden if @sized
     end
 
-    # The draft can't be resolved at the size (its design.yml is invalid): a page goes back to
-    # the default size saying why; a write is a 422.
+    # The draft can't be resolved at the size (its design.yml is invalid). A page goes back to
+    # the default size (its other params kept) saying why; a turbo frame is a 422 saying why in
+    # the frame, and an image or a write a plain 422 — never the default size's content in the
+    # size's place (a style panel served that way would write the default size's rows).
+    # rescue_from runs after around_action has finished, so the locale is switched again here.
     def size_unavailable(error)
-      message = I18n.t("design.sizes.unavailable", problems: error.message)
-      request.get? ? redirect_to(request.path, alert: message) : render(plain: message, status: :unprocessable_entity)
+      switch_design_locale do
+        message = I18n.t("design.sizes.unavailable", problems: error.message)
+        if size_unavailable_page?
+          query = request.query_parameters.except("size").to_query.presence
+          redirect_to [ request.path, query ].compact.join("?"), alert: message
+        elsif turbo_frame_request?
+          render Design::Views::FrameError.new(frame_id: request.headers["Turbo-Frame"], message: message),
+                 layout: false, status: :unprocessable_entity
+        else
+          render plain: message, status: :unprocessable_entity
+        end
+      end
     end
+
+    # A top-level page navigation. A controller with a GET that answers something else (an
+    # image: browsers' <img> Accept is read as HTML) says so by overriding this.
+    def size_unavailable_page? = request.get? && request.format.html? && !turbo_frame_request?
   end
 end
