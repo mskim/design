@@ -108,13 +108,17 @@ module Design
 
     def materialize(design, size)
       resolved = BD::Resolver.new(design, size: size).call
-      materializer = BookDesignFile::Materializer.new(resolved, name: @theme.name, locale: @theme.locale)
+      materializer = BookDesignFile::Materializer.new(resolved, name: @theme.name, locale: @theme.locale, images: pictures)
       (materializer.warnings - design.warnings).each { @warnings << "#{size}: #{it}" }
       materializer
-    rescue BD::Error => e
+    rescue BD::Error, BookDesignFile::Error, BookDesignFile::DesignWriter::Unwritable => e
       @errors << "#{size}: #{e.message}"
       nil
     end
+
+    # The draft's image source. A picture that can't be named raises Unreadable (an Unwritable)
+    # here, and materialize reports it: Check never crashes on one.
+    def pictures = @pictures ||= BookDesignFile::Pictures.of(@theme)
 
     def collect(size, type, cell)
       cell["errors"].each { @errors << "#{size} #{type}: #{it}" }

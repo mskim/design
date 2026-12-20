@@ -22,6 +22,19 @@ class Design::MaterializerTest < ActiveSupport::TestCase
     Design::BookDesignFile::Materializer.new(resolved, name: "M", locale: "ko")
   end
 
+  PAGE_REF = "images/#{'a' * 64}.png".freeze
+  HEADING_REF = "images/#{'b' * 64}.svg".freeze
+  FILES = { PAGE_REF => "/pictures/page.png", HEADING_REF => "/pictures/heading.svg" }.freeze
+
+  # DESIGN with its chapter naming both pictures, fitted.
+  def with_pictures(size: "152x225", images: nil)
+    data = DESIGN.deep_dup
+    data["doc_types"]["chapter"]["layout"] = data["doc_types"]["chapter"]["layout"].merge(
+      "heading_bg_image" => HEADING_REF, "page_bg_image" => PAGE_REF, "page_bg_fit" => "fit")
+    resolved = BD::Resolver.new(BD::DesignFile.new(data), size: size).call
+    Design::BookDesignFile::Materializer.new(resolved, name: "M", locale: "ko", images: images)
+  end
+
   test "builds the theme, its one paper size and every doc type, saving nothing" do
     m = materialize
     assert_no_difference -> { Design::Theme.count + Design::PaperSize.count + Design::DocumentDesign.count + Design::ParagraphStyle.count } do
@@ -99,5 +112,24 @@ class Design::MaterializerTest < ActiveSupport::TestCase
     assert_includes m.warnings, "chapter styles.body: unknown field font_sise"
     assert_includes m.warnings, "table_styles.grid: unknown field bar"
     assert_empty materialize.warnings
+  end
+
+  test "a picture the layout names is the image source's file: not a column, not a warning" do
+    m = with_pictures(images: FILES.method(:fetch))
+    chapter = m.document_design("chapter")
+    assert_equal "/pictures/page.png", chapter.picture_path("page_bg_image")
+    assert_equal "/pictures/heading.svg", chapter.picture_path(:heading_bg_image)
+    assert_equal "fit", chapter.page_bg_fit
+    refute chapter.page_bg_image.attached?
+    assert_empty m.warnings.grep(/bg_image/)
+  end
+
+  test "at another size the pictures are the same files" do
+    assert_equal "/pictures/page.png", with_pictures(size: "210x297", images: FILES.method(:fetch)).document_design("chapter").picture_path("page_bg_image")
+  end
+
+  test "a design naming a picture with no image source raises when built" do
+    error = assert_raises(Design::BookDesignFile::Error) { with_pictures.document_design("chapter") }
+    assert_match "no image source", error.message
   end
 end

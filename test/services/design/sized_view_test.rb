@@ -5,6 +5,8 @@ require "designcraft_rb"
 # resolved at the size and materialized; the inspector compares what the size sets with what the
 # rules alone give it.
 class Design::SizedViewTest < ActiveSupport::TestCase
+  include TestPictures
+
   A4 = "210x297"
   LEGACY = Rails.root.join("test/fixtures/files/sample.book_design")
 
@@ -17,6 +19,17 @@ class Design::SizedViewTest < ActiveSupport::TestCase
   end
 
   def sized(key = A4) = Design::SizedView.for(@theme.reload, key)
+
+  test "a derived size's designs show the draft's pictures" do
+    bytes = png_bytes(8, 6)
+    attach_picture!(@chapter, :page_bg_image, bytes)
+    assert_equal bytes, File.binread(sized.document_design("chapter").picture_path("page_bg_image"))
+  end
+
+  test "a picture that can't be named is Unavailable, never a crash" do
+    attach_picture!(@chapter, :page_bg_image, "not a picture")
+    assert_raises(Design::SizedView::Unavailable) { sized.document_design("chapter") }
+  end
 
   test ".for: nil without a size or at the default size; a view for an offered size; NotOffered else" do
     assert_nil Design::SizedView.for(@theme, nil)

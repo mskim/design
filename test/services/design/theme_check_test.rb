@@ -34,6 +34,26 @@ class Design::ThemeCheckTest < ActiveSupport::TestCase
 
   def check(layout: FakeLayout.new, font_dir: @fonts) = Design::ThemeCheck.new(@theme, layout: layout, font_dir: font_dir).call
 
+  test "every size's materialized designs carry the draft's pictures" do
+    bytes = png_bytes(8, 6)
+    attach_picture!(@theme.document_designs.find_by!(doc_type: "chapter"), :page_bg_image, bytes)
+    seen = {}
+    layout = FakeLayout.new
+    layout.define_singleton_method(:call) do |materializers, font_dir: nil|
+      materializers.each { |size, m| seen[size] = m.document_design("chapter").picture_path("page_bg_image") }
+      FakeLayout.new.call(materializers, font_dir: font_dir)
+    end
+    check(layout: layout)
+    assert_includes seen.keys, "210x297"
+    seen.each_value { assert_equal bytes, File.binread(it) }
+  end
+
+  test "a bad picture is reported by Check, never raised" do
+    attach_picture!(@theme.document_designs.find_by!(doc_type: "chapter"), :page_bg_image, "not a picture")
+    result = check
+    assert result["errors"].any? { it.include?("page_bg_image") }, result["errors"].inspect
+  end
+
   test "a clean draft checks clean at every offered size, on the design it wrote" do
     layout = FakeLayout.new
     result = check(layout: layout)

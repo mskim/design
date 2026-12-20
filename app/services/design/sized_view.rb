@@ -74,7 +74,9 @@ module Design
     # This size's override as stored ({} when none).
     def override = design.size_overrides[@key] || {}
 
-    def materializer = @materializer ||= BookDesignFile::Materializer.new(resolved, name: @theme.name, locale: @theme.locale)
+    def materializer
+      @materializer ||= BookDesignFile::Materializer.new(resolved, name: @theme.name, locale: @theme.locale, images: pictures)
+    end
 
     def paper_size = materializer.paper_size
 
@@ -119,6 +121,13 @@ module Design
     end
 
     private
+
+    # The draft's image source. A picture that can't be named is Unavailable, never a crash.
+    def pictures
+      BookDesignFile::Pictures.of(@theme)
+    rescue BookDesignFile::DesignWriter::Unwritable => e
+      raise Unavailable, e.message
+    end
 
     def written
       @written ||= ThemeCheck.written(@theme)

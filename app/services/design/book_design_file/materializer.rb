@@ -13,6 +13,10 @@ module Design
     #   m = Design::BookDesignFile::Materializer.new(resolved, name: theme.name, locale: theme.locale)
     #   Design::PreviewService.new(m.document_design("chapter"), paper_size: m.paper_size)
     #
+    # Pictures (spec 2026-12-21 §5): images: is the design's image source (ref -> a file's path).
+    # A layout's picture references are taken out before its columns and become the design's
+    # picture_path; a reference with no source raises Error when the designs are built.
+    #
     # Fields the records have no column for are not applied; each is reported in #warnings (with
     # the resolved design's own warnings), so a typo like `font_sise` is not silent.
     #
@@ -27,18 +31,22 @@ module Design
 
       # Answers like a saved design, from the records built here.
       module Built
-        attr_accessor :materialized_theme
+        attr_accessor :materialized_theme, :picture_paths
 
         def theme = materialized_theme
 
         def chapter_design = nil
+
+        # The picture's file from the image source (DocumentDesign#picture_path, for unsaved records).
+        def picture_path(key) = picture_paths.to_h[key.to_s]
       end
 
-      def initialize(resolved, name:, locale:)
+      def initialize(resolved, name:, locale:, images: nil)
         @resolved = resolved
         @dropped = []
         @name = name
         @locale = locale
+        @images = images
       end
 
       def theme = build && @theme
@@ -78,10 +86,12 @@ module Design
       end
 
       def build_design(doc_type, theme, paper_size)
-        dd = paper_size.document_designs.build(doc_type: doc_type, **columns(@resolved.layout(doc_type), layout_columns, "#{doc_type} layout"))
+        layout = @resolved.layout(doc_type)
+        dd = paper_size.document_designs.build(doc_type: doc_type, **columns(layout.except(*Pictures::KEYS), layout_columns, "#{doc_type} layout"))
         dd.paper_size = paper_size
         dd.extend(Built)
         dd.materialized_theme = theme
+        dd.picture_paths = layout.slice(*Pictures::KEYS).compact.transform_values { picture_file(it) }
         @resolved.styles(doc_type).each { |name, fields| dd.paragraph_styles.build(name: name, **columns(fields, style_columns, "#{doc_type} styles.#{name}")) }
         @resolved.heading_elements(doc_type).each_with_index do |element, i|
           dd.heading_elements.build(element_type: element["element_type"], style_name: element["style_name"], position: i + 1)
@@ -105,6 +115,13 @@ module Design
       def table_columns = Design::TableStyle.column_names - DesignWriter::TABLE_SKIP
 
       def style_columns = DesignWriter::STYLE_COLUMNS & Design::ParagraphStyle.column_names
+
+      # The image source's file for a reference (spec §5: a reference with no source raises).
+      def picture_file(ref)
+        raise Error, "#{ref}: a picture with no image source" unless @images
+
+        @images.call(ref)
+      end
 
       # The fields a file may set: `allowed` (the inverse of what DesignWriter writes) that the
       # model has columns for. Linkage and identity keys, and unknown keys from a newer file, are skipped.
