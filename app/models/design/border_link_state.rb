@@ -34,11 +34,13 @@ module Design
       values.all? { |v| same?(group, v, values.first) } ? (values.compact.first || values.first) : MIXED
     end
 
-    # A linked row's dot: :changed if any of its fields is the user's, else
-    # :generated if any is stored, else :inherited. states: field → state.
+    # A linked row's dot: :size_only if any of its fields is set at the derived size in view,
+    # else :changed if any is the user's, else :generated if any is stored, else :inherited.
+    # states: field → state.
     def group_state(group, states)
       found = fields(group).map { |f| states.fetch(f) }
-      if found.include?(:changed) then :changed
+      if found.include?(:size_only) then :size_only
+      elsif found.include?(:changed) then :changed
       elsif found.include?(:generated) then :generated
       else :inherited
       end

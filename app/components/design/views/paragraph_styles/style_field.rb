@@ -6,11 +6,13 @@ module Design
       #   :inherited — the control is empty; its placeholder is the parent's
       #                value; the title names where it comes from.
       #   :changed   — set by the user for this doc type: blue dot, ×.
+      #   :size_only — set at this derived size only (size_overrides, spec 2026-12-19 §6):
+      #                amber dot titled "A4만" (the caller's source), ×.
       #   :generated — stored but not user-marked (a size-generator value):
       #                pale dot titled "자동 크기 조정"; still revertible.
       class StyleField < Design::Views::Base
-        STATES = %i[inherited changed generated].freeze
-        DOT = { changed: "bg-blue-600", generated: "bg-blue-300", inherited: "bg-transparent" }.freeze
+        STATES = %i[inherited changed generated size_only].freeze
+        DOT = { changed: "bg-blue-600", generated: "bg-blue-300", inherited: "bg-transparent", size_only: "bg-amber-500" }.freeze
 
         # label: the field's label, named in ×'s aria-label. revert_label: a
         # different aria-label for × (the Page section's "규칙 값으로 되돌리기").
@@ -30,7 +32,7 @@ module Design
 
         def view_template
           div(class: [ "flex min-w-0 flex-col", ("col-span-2" if @span) ].compact.join(" "),
-              title: title, data: { style_field: @field, state: @state }) do
+              title: title, data: { style_field: @field, state: @state.to_s }) do
             div(class: "flex min-w-0 items-center gap-1") do
               span(class: "h-1.5 w-1.5 shrink-0 rounded-full #{DOT.fetch(@state)}", aria: { hidden: "true" }, data: { dot: true })
               div(class: "min-w-0 flex-1") { yield }
@@ -48,6 +50,7 @@ module Design
           case @state
           when :inherited then "#{@source}: #{@parent_text}" if @parent_text
           when :generated then I18n.t("design.style_panel.generated")
+          when :size_only then @source
           end
         end
 

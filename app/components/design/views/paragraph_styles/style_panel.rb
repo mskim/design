@@ -23,7 +23,7 @@ module Design
         ].join(" ").freeze
 
         def initialize(document_design:, style_name:, urls:, back_url:, back_frame: "_top", editable: true,
-                       preview_mode: nil, **content)
+                       preview_mode: nil, sized: nil, **content)
           @document_design = document_design
           @style_name = style_name
           @urls = urls
@@ -31,6 +31,7 @@ module Design
           @back_frame = back_frame
           @editable = editable
           @preview_mode = preview_mode
+          @sized = sized
           @content = content
         end
 
@@ -41,7 +42,7 @@ module Design
                 input(type: "hidden", name: "authenticity_token", value: helpers.form_authenticity_token)
                 top_bar
                 render StylePanelContent.new(document_design: @document_design, style_name: @style_name,
-                                             editable: @editable, **@content)
+                                             editable: @editable, sized: @sized, **@content)
               end
             end
           end

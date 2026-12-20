@@ -7,6 +7,9 @@ module Design
       # doc type's parent (theme for chapter; chapter's resolved style for the
       # rest); the dot and × follow this size's changed fields, push eligibility
       # this size's user-marked fields.
+      # sized: a derived size (Design::SizedView): the state is the size's (SizedView#
+      # style_state): inherited fields show the size's rule value, the fields size_overrides
+      # sets are :size_only; the ▾ menu (revert all, push) is the default size's.
       class StylePanelContent < Design::Views::Base
         include Design::Views::FieldGroups
         include BorderSection
@@ -73,14 +76,15 @@ module Design
 
         # field_errors: { field => [messages] }, attempted: { field => value } (a
         # 422 re-render keeps what the user typed); error: a panel-level message.
-        def initialize(document_design:, style_name:, editable: true, field_errors: {}, attempted: {}, error: nil)
+        def initialize(document_design:, style_name:, editable: true, field_errors: {}, attempted: {}, error: nil, sized: nil)
           @design = document_design
           @name = style_name
           @editable = editable
           @field_errors = field_errors.to_h.transform_keys(&:to_s)
           @attempted = attempted.to_h.transform_keys(&:to_s)
           @error = error
-          @state = document_design.style_state(style_name)
+          @sized = sized
+          @state = sized ? sized.style_state(document_design.doc_type, style_name) : document_design.style_state(style_name)
         end
 
         def view_template
@@ -105,6 +109,8 @@ module Design
 
         def field_state(f)
           return :inherited unless changed.include?(f)
+          return :size_only if @sized
+
           user_fields.include?(f) ? :changed : :generated
         end
 
@@ -114,14 +120,16 @@ module Design
           div(class: "flex flex-col gap-1") do
             div(class: "flex items-center gap-1.5") do
               chip
-              menu
+              menu unless @sized # revert all and push act on every size: the default size's
             end
             p(class: "text-xs text-slate-500", data: { scope: true }) do
-              "#{doc_type_label(@design.doc_type)} · #{I18n.t('design.style_panel.all_sizes')}"
+              "#{doc_type_label(@design.doc_type)} · #{scope_text}"
             end
             names
           end
         end
+
+        def scope_text = @sized ? I18n.t("design.sizes.only", size: @sized.label) : I18n.t("design.style_panel.all_sizes")
 
         def chip
           span(class: "inline-flex items-center gap-0.5 rounded-full bg-slate-200 px-2.5 py-0.5 text-sm font-semibold text-slate-900",
@@ -209,12 +217,21 @@ module Design
           kind, label_key, opts = FIELDS.fetch(f)
           opts ||= {}
           label = I18n.t("design.fields.#{label_key}")
-          render StyleField.new(field: f, label: label, state: field_state(f), source: source_label,
+          render StyleField.new(field: f, label: label, state: field_state(f), source: field_source(f),
                                 parent_text: parent_text(f, kind, opts),
                                 error: Array(@field_errors[f]).first, editable: @editable,
                                 span: opts[:span] || kind == :font) do
             control(f, kind, label, opts)
           end
+        end
+
+        # Where an inherited value comes from: the parent layer, or at a derived size its rule;
+        # a value the size sets names the size ("A4만").
+        def field_source(f)
+          return source_label unless @sized
+
+          size = @sized.label
+          field_state(f) == :size_only ? I18n.t("design.sizes.only", size: size) : I18n.t("design.sizes.from_rules", size: size)
         end
 
         def control(f, kind, label, opts)

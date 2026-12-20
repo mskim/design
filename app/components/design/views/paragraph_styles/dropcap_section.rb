@@ -22,7 +22,7 @@ module Design
 
         def dropcap_section_body
           render StyleField.new(field: "dropcap", label: dropcap_t("title"), state: field_state("dropcap"),
-                                source: I18n.t("design.style_panel.from_theme"), parent_text: dropcap_parent_text,
+                                source: (@sized ? field_source("dropcap") : I18n.t("design.style_panel.from_theme")), parent_text: dropcap_parent_text,
                                 error: Array(@field_errors["dropcap"]).first, editable: @editable, span: true) do
             div(class: "flex flex-col gap-2", data: { group: "dropcap", hash_field: "dropcap", parent_on: cap_on?(parent_cap).to_s }) do
               dropcap_checkbox("enabled", dropcap_on?, dropcap_t("enabled"), disabled: !@editable)

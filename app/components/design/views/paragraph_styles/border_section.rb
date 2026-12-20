@@ -75,7 +75,7 @@ module Design
           active = @editable && state != :inherited
           error = Array(@field_errors[group]).first
           div(class: "flex min-w-0 flex-col",
-              data: { link_group: group, link_fields: border_state.fields(group).join(" "), state: state }) do
+              data: { link_group: group, link_fields: border_state.fields(group).join(" "), state: state.to_s }) do
             div(class: "flex min-w-0 items-center gap-1") do
               span(class: "h-1.5 w-1.5 shrink-0 rounded-full #{StyleField::DOT.fetch(state)}",
                    aria: { hidden: "true" }, data: { dot: true })
