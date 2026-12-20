@@ -5,15 +5,23 @@ module Design
   # on every paper size — then re-export the theme .db and answer with turbo
   # streams: a morph of the panel's #style-panel-content and, unless
   # render_preview=0 (more saves are queued), the preview frame.
+  #
+  # At a derived size (size=<key>, Design::SizedRequest; spec 2026-12-19 §6) a field, group or
+  # revert goes into theme.size_overrides[size] for this doc type instead (no rows, no export:
+  # the theme .db holds the default size's rows); new, create, destroy and push are the
+  # default size's (403).
   class DocumentDesignStylesController < Design::ApplicationController
     include Design::DocumentDesignPreview
+    include Design::SizedRequest
 
     RESERVED_STYLE_NAMES = %w[new].freeze # styles/new is the form
 
     before_action :set_theme
     before_action :set_paper_size
     before_action :set_document_design
+    before_action :set_size
     before_action :ensure_theme_editable
+    before_action :default_size_only, only: [ :new, :create, :destroy, :push ]
     # `only:` lists, never `except: [:new, :create]` — raise_on_missing_callback_actions.
     before_action :ensure_style_exists, only: [ :show, :update_field, :revert_field, :destroy, :push ]
     before_action :ensure_style_field, only: [ :update_field, :revert_field ]
@@ -26,7 +34,7 @@ module Design
       else
         render Design::Views::ParagraphStyles::EditPage.new(
           theme: @theme, paper_size: @paper_size, document_design: @document_design, style_name: style_name,
-          urls: style_urls(preview_mode: "single"), back_url: editor_url, editable: editable?)
+          urls: style_urls(preview_mode: "single"), back_url: editor_url, editable: editable?, sized: @sized)
       end
     end
 
@@ -64,6 +72,8 @@ module Design
       row[field] = value.is_a?(String) ? value.strip : value
       return render_invalid_field(row, value) unless row.valid?(:style_panel)
 
+      return write_size_override(field => value) if @sized
+
       @document_design.set_style_field!(style_name, field, value)
       render_saved
     end
@@ -71,6 +81,8 @@ module Design
     # DELETE styles/:name/field (field): back to inherit on every size.
     def revert_field
       return revert_group if params.key?(:fields)
+      return write_size_override(field => nil) if @sized
+
       @document_design.revert_style_field!(style_name, field)
       render_saved
     end
@@ -117,8 +129,8 @@ module Design
     end
 
     def target_row
-      @document_design.paragraph_styles.find_by(name: style_name) ||
-        Design::ParagraphStyle.new(styleable: @document_design, name: style_name)
+      found = @document_design.paragraph_styles.find_by(name: style_name) unless @sized
+      found || Design::ParagraphStyle.new(styleable: @document_design, name: style_name)
     end
 
     # The PATCH value: a String or nil; for dropcap a normalised Hash from
@@ -147,6 +159,8 @@ module Design
       values.each { |f, v| row[f] = v.strip }
       return render_invalid_group(row, values) unless row.valid?(:style_panel)
 
+      return write_size_override(values) if @sized
+
       @document_design.set_style_fields!(style_name, values)
       render_saved
     end
@@ -154,6 +168,8 @@ module Design
     # DELETE styles/:name/field with fields[]: the group back to inherit on every size.
     def revert_group
       fields = group_fields or return head(:bad_request)
+      return write_size_override(fields.index_with(nil)) if @sized
+
       @document_design.revert_style_fields!(style_name, fields)
       render_saved
     end
@@ -188,12 +204,32 @@ module Design
       render turbo_stream: panel_streams
     end
 
+    # A derived size's edit: values (field → value, nil to clear) into size_overrides; a value
+    # the size's rules already give clears the key, as a doc type's value equal to its parent
+    # inherits. Problems the design file finds are a 422 under the field (or its 🔗 group).
+    def write_size_override(values)
+      rule = @sized.style_base(@document_design.doc_type).styles(@document_design.doc_type)[style_name] || {}
+      written = values.to_h { |f, v| [ f, sized_value(f, v, rule[f]) ] }
+      Design::SizeOverrides.new(@theme, @sized.key).set_style!(@document_design.doc_type, style_name, written)
+      @sized = @sized.reloaded
+      render turbo_stream: panel_streams
+    rescue Design::SizeOverrides::Invalid => e
+      key = Design::ParagraphStyle.link_group_for(values.keys) || values.keys.first
+      render turbo_stream: panel_streams(field_errors: { key => e.problems }), status: :unprocessable_entity
+    end
+
+    def sized_value(field, value, rule)
+      return nil if value.blank?
+
+      Design::ParagraphStyle.same_value?(field, value, rule) ? nil : value
+    end
+
     # The panel's content morphed in place, plus the preview unless more saves
     # are queued. The component is the stream content (render_in: no layout —
     # render_to_string would wrap it in the design layout).
     def panel_streams(**content)
       component = Design::Views::ParagraphStyles::StylePanelContent.new(
-        document_design: @document_design, style_name: style_name, editable: editable?, **content)
+        document_design: @document_design, style_name: style_name, editable: editable?, sized: @sized, **content)
       streams = [ turbo_stream.replace("style-panel-content", component, method: :morph) ]
       streams << preview_frame_stream if render_preview?
       streams
@@ -203,11 +239,12 @@ module Design
     # preview mode), which autosave reloads when a failed save left it stale.
     def style_urls(preview_mode: panel_preview_mode)
       args = [ @theme, @paper_size, @document_design, style_name ]
-      { field: helpers.field_theme_paper_size_document_design_style_path(*args),
-        style: helpers.theme_paper_size_document_design_style_path(*args),
-        push: helpers.push_theme_paper_size_document_design_style_path(*args),
+      size = @sized&.key
+      { field: helpers.field_theme_paper_size_document_design_style_path(*args, size: size),
+        style: helpers.theme_paper_size_document_design_style_path(*args, size: size),
+        push: helpers.push_theme_paper_size_document_design_style_path(*args, size: size),
         preview: helpers.preview_theme_paper_size_document_design_path(@theme, @paper_size, @document_design,
-                                                                       preview_mode: preview_mode) }
+                                                                       preview_mode: preview_mode, size: size) }
     end
 
     # The panel embedded in the design editor: Back returns to the 단락정의
@@ -215,8 +252,9 @@ module Design
     def embedded_panel
       Design::Views::ParagraphStyles::StylePanel.new(
         document_design: @document_design, style_name: style_name, urls: style_urls, editable: editable?,
-        preview_mode: panel_preview_mode, back_frame: "properties_panel",
-        back_url: helpers.properties_panel_theme_paper_size_document_design_path(@theme, @paper_size, @document_design, tab: "typography"))
+        preview_mode: panel_preview_mode, back_frame: "properties_panel", sized: @sized,
+        back_url: helpers.properties_panel_theme_paper_size_document_design_path(@theme, @paper_size, @document_design,
+                                                                                tab: "typography", size: @sized&.key))
     end
 
     def new_style_form(name: nil, korean_name: nil, error: nil)
@@ -233,7 +271,7 @@ module Design
     end
 
     def editor_url
-      helpers.edit_theme_paper_size_document_design_path(@theme, @paper_size, @document_design, tab: "typography")
+      helpers.edit_theme_paper_size_document_design_path(@theme, @paper_size, @document_design, tab: "typography", size: @sized&.key)
     end
   end
 end

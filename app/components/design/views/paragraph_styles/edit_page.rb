@@ -4,7 +4,7 @@ module Design
       # Full-page style editor (preview-overlay clicks): the document's
       # one-page preview on the left, the StylePanel on the right.
       class EditPage < Design::Views::Base
-        def initialize(theme:, paper_size:, document_design:, style_name:, urls:, back_url:, editable: true)
+        def initialize(theme:, paper_size:, document_design:, style_name:, urls:, back_url:, editable: true, sized: nil)
           @theme = theme
           @paper_size = paper_size
           @document_design = document_design
@@ -12,23 +12,24 @@ module Design
           @urls = urls
           @back_url = back_url
           @editable = editable
+          @sized = sized
         end
 
         def view_template
           shell(title: @style_name, action_slot: nil, sidebar: sidebar) do
-            div(class: "px-6 py-8") do
+            div(class: "px-6 py-8 flex flex-col gap-4") do
+              derived_size_note(@sized) if @sized
               div(class: "flex flex-col lg:flex-row lg:items-start gap-6") do
                 # Sticky so the preview stays in view while the (tall) panel scrolls the page.
                 # Page 1 only: this page is about one style, not the whole document.
                 div(class: "flex-1 min-w-0 lg:sticky lg:top-6 lg:self-start") do
                   render Design::Views::DocumentDesigns::PreviewSection.new(
-                    theme: @theme, document_design: @document_design,
-                    preview_url: helpers.preview_theme_paper_size_document_design_path(@theme, @paper_size, @document_design,
-                                                                                       preview_mode: "single"))
+                    theme: @theme, document_design: @document_design, preview_url: @urls[:preview])
                 end
                 div(class: "lg:w-[28rem] lg:shrink-0") do
                   render StylePanel.new(document_design: @document_design, style_name: @style_name, urls: @urls,
-                                        back_url: @back_url, back_frame: "_top", editable: @editable, preview_mode: "single")
+                                        back_url: @back_url, back_frame: "_top", editable: @editable, preview_mode: "single",
+                                        sized: @sized)
                 end
               end
             end
@@ -42,7 +43,7 @@ module Design
         # theme's default size lacks this doc type (a legacy second size).
         def sidebar
           theme_sidebar(@theme, @paper_size, current: { kind: :document_design, id: @document_design.id },
-                        size_url: ->(key) { size_url(key) })
+                        size_url: ->(key) { size_url(key) }, size: @sized&.key)
         end
 
         def size_url(key)
