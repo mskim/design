@@ -70,7 +70,7 @@ module Design
       return head(:bad_request) if value == :invalid
       row = target_row
       row[field] = value.is_a?(String) ? value.strip : value
-      return render_invalid_field(row, value) unless row.valid?(:style_panel)
+      return render_invalid_field(row, value) unless style_row_valid?(row)
 
       return write_size_override(field => value) if @sized
 
@@ -128,9 +128,22 @@ module Design
       head :bad_request unless Design::ParagraphStyle::STYLE_FIELDS.include?(field)
     end
 
+    # The row an edit is validated on: this size's row (new when the doc type has none); at a
+    # derived size always a fresh one — nothing is saved there, the values go to size_overrides.
     def target_row
       found = @document_design.paragraph_styles.find_by(name: style_name) unless @sized
       found || Design::ParagraphStyle.new(styleable: @document_design, name: style_name)
+    end
+
+    # The style panel's checks on the row. At a derived size the fresh row is never saved, so its
+    # name clashing with the doc type's own row of that name ("has already been taken") isn't a
+    # problem with the value.
+    def style_row_valid?(row)
+      return row.valid?(:style_panel) unless @sized
+
+      row.validate(:style_panel)
+      row.errors.delete(:name, :taken)
+      row.errors.empty?
     end
 
     # The PATCH value: a String or nil; for dropcap a normalised Hash from
@@ -157,7 +170,7 @@ module Design
       values = group_values or return head(:bad_request)
       row = target_row
       values.each { |f, v| row[f] = v.strip }
-      return render_invalid_group(row, values) unless row.valid?(:style_panel)
+      return render_invalid_group(row, values) unless style_row_valid?(row)
 
       return write_size_override(values) if @sized
 
@@ -214,14 +227,20 @@ module Design
       @sized = @sized.reloaded
       render turbo_stream: panel_streams
     rescue Design::SizeOverrides::Invalid => e
-      key = Design::ParagraphStyle.link_group_for(values.keys) || values.keys.first
-      render turbo_stream: panel_streams(field_errors: { key => e.problems }), status: :unprocessable_entity
+      group = Design::ParagraphStyle.link_group_for(values.keys)
+      key = group || values.keys.first
+      typed = group ? values.values.first : values[key]
+      render turbo_stream: panel_streams(field_errors: { key => e.problems },
+                                         attempted: { key => typed.is_a?(Hash) ? typed.to_json : typed.to_s }),
+             status: :unprocessable_entity
     end
 
+    # inherits_value?, as the default size's set_style_field!: a scaled field within
+    # SCALED_TOLERANCE of the rule is the rule's value.
     def sized_value(field, value, rule)
       return nil if value.blank?
 
-      Design::ParagraphStyle.same_value?(field, value, rule) ? nil : value
+      Design::ParagraphStyle.inherits_value?(field, value, rule) ? nil : value
     end
 
     # The panel's content morphed in place, plus the preview unless more saves

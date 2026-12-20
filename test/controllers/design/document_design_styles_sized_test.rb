@@ -74,6 +74,41 @@ class Design::DocumentDesignStylesSizedTest < ActionDispatch::IntegrationTest
     assert_equal({}, @theme.reload.size_overrides)
   end
 
+  test "a field and a 🔗 group at a size when the doc type has its own row of that name" do
+    row = @chapter.paragraph_styles.create!(name: "title", font_size: 20)
+    before = row.reload.attributes
+    values = Design::ParagraphStyle::BORDER_THICKNESS_FIELDS.index_with("1")
+    stub_preview do
+      patch field_path, params: { field: "font_size", value: "40" }, headers: STREAM
+      assert_response :success, response.body[/role="alert"[^<]*</]
+      patch field_path, params: { values: values }, headers: STREAM
+      assert_response :success
+    end
+    assert_equal({ "font_size" => 40.0 }.merge(values.transform_values(&:to_f)), styles["title"])
+    assert_equal before, row.reload.attributes
+  end
+
+  test "a value the row takes but the design file refuses is a 422 that keeps what was typed" do
+    original = Design::SizeOverrides.instance_method(:set_style!)
+    Design::SizeOverrides.define_method(:set_style!) { |*| raise Design::SizeOverrides::Invalid, [ "nope" ] }
+    stub_preview { patch field_path, params: { field: "font_size", value: "41" }, headers: STREAM }
+    assert_response :unprocessable_entity
+    content = stream_template("style-panel-content")
+    assert_includes content.at_css("[data-field-error='font_size']").text, "nope"
+    assert_equal "41", content.at_css("[data-style-field='font_size'] input[name='paragraph_style[font_size]']")["value"]
+  ensure
+    Design::SizeOverrides.define_method(:set_style!, original)
+  end
+
+  test "a value within the scaled tolerance of the size's rule clears the key" do
+    stub_preview do
+      patch field_path, params: { field: "font_size", value: "40" }, headers: STREAM
+      patch field_path, params: { field: "font_size", value: "31.504" }, headers: STREAM
+    end
+    assert_response :success
+    assert_equal({}, @theme.reload.size_overrides)
+  end
+
   test "an invalid value is a 422 under its field and writes nothing" do
     stub_preview { patch field_path, params: { field: "font_size", value: "-1" }, headers: STREAM }
     assert_response :unprocessable_entity
