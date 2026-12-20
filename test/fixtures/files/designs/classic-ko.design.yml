@@ -1,0 +1,918 @@
+---
+kind: rules
+book_types:
+- novel
+- essay
+- autobiography
+default_size: 152x225
+fonts:
+- NotoSansKR-Bold
+- NotoSansKR-Light
+- NotoSansKR-Regular
+- NotoSansKR-Thin
+- NotoSerifKR-Bold
+- NotoSerifKR-Light
+- NotoSerifKR-Regular
+- smShinShinMyungjoP-30
+theme:
+  base_body_font: smShinShinMyungjoP-30
+  base_body_font_size: 9.5
+  base_heading_font: NotoSerifKR-Bold
+page:
+  margins:
+    top: 18.0
+    bottom: 28.0
+    left: 22.0
+    right: 22.0
+    binding: 3.0
+  body_line_count: 23
+  toc_page_count: 1
+styles:
+  author:
+    korean_name: 저자명
+    font: NotoSansKR-Light
+    font_size: 7.0
+    text_color: CMYK=0,0,0,100
+    text_align: right
+    tracking: -0.4
+    space_width: 2.0
+    scale: 100.0
+    space_before: 10.0
+    space_after: 10.0
+    bold_font: NotoSansKR-Bold
+    emphasis_color: green
+  blockquote:
+    korean_name: 발문
+    font: NotoSerifKR-Regular
+    font_size: 12.0
+    text_color: CMYK=0,0,0,100
+    text_align: left
+    tracking: -0.5
+    space_width: 6.0
+    scale: 100.0
+    text_line_spacing: 2.0
+    space_before_in_lines: 1.0
+    space_after_in_lines: 1.0
+    bold_font: NotoSerifKR-Bold
+    emphasis_color: green
+  body:
+    korean_name: 본문명조
+    font: smShinShinMyungjoP-30
+    font_size: 9.5
+    text_color: CMYK=0,0,0,100
+    text_align: justify
+    tracking: -0.4
+    space_width: 4.0
+    scale: 100.0
+    first_line_indent: 9.5
+    text_line_spacing: 10.0
+    bold_font: NotoSerifKR-Bold
+    emphasis_color: green
+    fill_type: none
+    fill_color: ''
+    fill_ending_color: ''
+    bold_text_color: ''
+    emphasis_font: ''
+  caption:
+    korean_name: 캡션
+    font: NotoSansKR-Light
+    font_size: 8.0
+    text_color: CMYK=0,0,0,100
+    text_align: center
+    tracking: -1.0
+    space_width: 3.0
+    scale: 100.0
+    first_line_indent: 3.0
+    text_line_spacing: 3.0
+    space_before: 3.0
+    space_after: 3.0
+    left_indent: 3.0
+    bold_font: NotoSansKR-Bold
+    emphasis_color: green
+  caption_title:
+    korean_name: 사진제목
+    font: NotoSerifKR-Bold
+    font_size: 9.0
+    text_color: CMYK=0,0,0,100
+    text_align: left
+    tracking: -0.2
+    space_width: 3.0
+    scale: 100.0
+    emphasis_color: green
+  cover_author:
+    korean_name: 표지 저자
+    font: NotoSansKR-Regular
+    font_size: 12.0
+    text_color: CMYK=0,0,0,100
+    text_align: center
+    tracking: -0.4
+    space_width: 4.0
+    scale: 100.0
+    space_before: 60.0
+    space_after: 5.0
+  cover_body:
+    korean_name: 표지 본문
+    font: NotoSansKR-Regular
+    font_size: 10.0
+    text_color: CMYK=0,0,0,100
+    text_align: left
+    tracking: -0.4
+    space_width: 4.0
+    scale: 100.0
+    space_before: 15.0
+    space_after: 0.0
+  cover_publisher:
+    korean_name: 표지 출판사
+    font: NotoSansKR-Regular
+    font_size: 9.0
+    text_color: CMYK=0,0,0,100
+    text_align: center
+    tracking: -0.4
+    space_width: 4.0
+    scale: 100.0
+    space_before: 10.0
+    space_after: 0.0
+  cover_subtitle:
+    korean_name: 표지 부제
+    font: NotoSansKR-Regular
+    font_size: 14.0
+    text_color: CMYK=0,0,0,100
+    text_align: center
+    tracking: -0.5
+    space_width: 6.0
+    scale: 100.0
+    space_before: 0.0
+    space_after: 10.0
+  cover_title:
+    korean_name: 표지 제목
+    font: NotoSerifKR-Bold
+    font_size: 24.0
+    text_color: CMYK=0,0,0,100
+    text_align: center
+    tracking: -1.0
+    space_width: 8.0
+    scale: 100.0
+    text_line_spacing: 0.0
+    space_before: 80.0
+    space_after: 10.0
+  footer_left:
+    korean_name: 하단하시라_좌
+    font: smShinShinMyungjoP-30
+    font_size: 10.0
+    text_color: CMYK=0,0,0,100
+    text_align: left
+    tracking: -0.4
+    space_width: 4.0
+    scale: 100.0
+    first_line_indent: 8.0
+    emphasis_color: green
+  footer_right:
+    korean_name: 하단하시라_우
+    font: smShinShinMyungjoP-30
+    font_size: 10.0
+    text_color: CMYK=0,0,0,100
+    text_align: right
+    tracking: -0.4
+    space_width: 4.0
+    scale: 100.0
+    first_line_indent: 8.0
+    emphasis_color: green
+  footnote:
+    korean_name: 각주
+    font: NotoSerifKR-Light
+    font_size: 7.0
+    text_color: CMYK=0,0,0,100
+    text_align: left
+    tracking: -0.4
+    space_width: 3.0
+    scale: 100.0
+    first_line_indent: 0.0
+    text_line_spacing: 3.0
+    left_indent: 0.0
+    bold_font: NotoSerifKR-Bold
+    emphasis_color: green
+  h2:
+    korean_name: 중제목
+    font: NotoSerifKR-Bold
+    font_size: 12.0
+    text_color: CMYK=0,0,0,100
+    text_align: left
+    tracking: -1.0
+    space_width: 4.0
+    scale: 100.0
+    text_line_spacing: 6.0
+    space_before_in_lines: 1.0
+    space_after_in_lines: 0.0
+    emphasis_color: green
+  h3:
+    korean_name: 소제목
+    font: NotoSerifKR-Bold
+    font_size: 10.0
+    text_color: CMYK=0,0,0,100
+    text_align: left
+    tracking: -1.0
+    space_width: 3.0
+    scale: 100.0
+    text_line_spacing: 6.0
+    space_before_in_lines: 0.0
+    space_after_in_lines: 0.0
+    emphasis_color: green
+  h4:
+    korean_name: 소제목h4
+    font: NotoSansKR-Regular
+    font_size: 10.0
+    text_color: CMYK=0,0,0,100
+    text_align: left
+    tracking: -1.0
+    space_width: 4.0
+    scale: 100.0
+    text_line_spacing: 6.0
+    bold_font: NotoSansKR-Bold
+    emphasis_color: green
+  h5:
+    korean_name: 소제목h5
+    font: NotoSansKR-Regular
+    font_size: 10.0
+    text_color: CMYK=0,0,0,100
+    text_align: left
+    tracking: -1.0
+    space_width: 4.0
+    scale: 100.0
+    text_line_spacing: 6.0
+    bold_font: NotoSansKR-Bold
+    emphasis_color: green
+  h6:
+    korean_name: 소제목
+    font: NotoSansKR-Regular
+    font_size: 10.0
+    text_color: CMYK=0,0,0,100
+    text_align: left
+    tracking: -1.0
+    space_width: 4.0
+    scale: 100.0
+    text_line_spacing: 6.0
+    bold_font: NotoSansKR-Bold
+    emphasis_color: green
+  header_left:
+    korean_name: 상단하시라_좌
+    font: smShinShinMyungjoP-30
+    font_size: 10.0
+    text_color: CMYK=0,0,0,100
+    text_align: left
+    tracking: -0.4
+    space_width: 4.0
+    scale: 100.0
+    first_line_indent: 8.0
+    emphasis_color: green
+  header_right:
+    korean_name: 상단하시라_우
+    font: smShinShinMyungjoP-30
+    font_size: 10.0
+    text_color: CMYK=0,0,0,100
+    text_align: right
+    tracking: -0.4
+    space_width: 4.0
+    scale: 100.0
+    first_line_indent: 8.0
+    emphasis_color: green
+  image_caption:
+    korean_name: 사진설명
+    font: NotoSansKR-Light
+    font_size: 7.5
+    text_color: CMYK=0,0,0,100
+    text_align: justify
+    tracking: -0.5
+    space_width: 3.0
+    scale: 100.0
+    bold_font: NotoSansKR-Bold
+    emphasis_color: green
+  ol:
+    font: smShinShinMyungjoP-30
+    font_size: 11.0
+    text_color: CMYK=0,0,0,100
+    text_align: justify
+    tracking: -0.4
+    space_width: 4.0
+    scale: 100.0
+    emphasis_color: green
+  quote:
+    korean_name: 인용문
+    font: NotoSerifKR-Light
+    font_size: 9.0
+    text_color: CMYK=0,0,0,100
+    text_align: justify
+    tracking: -1.0
+    space_width: 3.0
+    scale: 100.0
+    text_line_spacing: 6.0
+    space_before: 10.0
+    space_after: 10.0
+    left_indent: 20.0
+    right_indent: 20.0
+    bold_font: NotoSerifKR-Bold
+    emphasis_color: green
+  seneca_author:
+    korean_name: 등 저자
+    font: NotoSansKR-Regular
+    font_size: 9.0
+    text_color: CMYK=0,0,0,100
+    text_align: center
+    tracking: -0.4
+    space_width: 4.0
+    scale: 100.0
+    space_before: 0.0
+    space_after: 0.0
+  seneca_publisher:
+    korean_name: 등 출판사
+    font: NotoSansKR-Regular
+    font_size: 9.0
+    text_color: CMYK=0,0,0,100
+    text_align: center
+    tracking: -0.4
+    space_width: 4.0
+    scale: 100.0
+    space_before: 0.0
+    space_after: 0.0
+  seneca_title:
+    korean_name: 등 제목
+    font: NotoSerifKR-Bold
+    font_size: 9.0
+    text_color: CMYK=0,0,0,100
+    text_align: center
+    tracking: -0.4
+    space_width: 4.0
+    scale: 100.0
+    space_before: 0.0
+    space_after: 0.0
+  source:
+    korean_name: 사진출처
+    font: NotoSansKR-Light
+    font_size: 7.5
+    text_color: CMYK=0,0,0,100
+    text_align: right
+    tracking: -0.2
+    space_width: 3.0
+    scale: 70.0
+    bold_font: NotoSansKR-Bold
+    emphasis_color: green
+  subtitle:
+    korean_name: 부제목
+    font: NotoSansKR-Regular
+    font_size: 18.0
+    text_color: CMYK=0,0,0,100
+    text_align: center
+    tracking: -1.0
+    space_width: 6.0
+    scale: 100.0
+    text_line_spacing: 9.0
+    space_before: 20.0
+    space_after: 20.0
+    bold_font: NotoSansKR-Bold
+    emphasis_color: green
+  table_body_cell:
+    font: smShinShinMyungjoP-30
+    font_size: 9.5
+    text_color: "#000000"
+    text_align: left
+    scale: 100.0
+    space_before: 2.0
+    space_after: 2.0
+  table_heading_cell:
+    font: NotoSerifKR-Bold
+    font_size: 10.5
+    text_color: "#000000"
+    text_align: center
+    scale: 100.0
+    space_before: 2.0
+    space_after: 2.0
+  title:
+    korean_name: 제목
+    font: NotoSerifKR-Bold
+    font_size: 24.0
+    text_color: CMYK=0,0,0,100
+    text_align: center
+    tracking: -1.0
+    space_width: 8.0
+    scale: 100.0
+    text_line_spacing: 0.0
+    space_before: 40.0
+    bold_font: ''
+    emphasis_color: green
+    fill_type: none
+    fill_color: ''
+    fill_ending_color: ''
+    bold_text_color: ''
+    emphasis_font: ''
+  ul:
+    font: smShinShinMyungjoP-30
+    font_size: 11.0
+    text_color: CMYK=0,0,0,100
+    text_align: justify
+    tracking: -0.4
+    space_width: 4.0
+    scale: 100.0
+    emphasis_color: green
+  wing_body:
+    korean_name: 날개 본문
+    font: NotoSansKR-Regular
+    font_size: 8.0
+    text_color: CMYK=0,0,0,100
+    text_align: left
+    tracking: -0.4
+    space_width: 4.0
+    scale: 100.0
+    space_before: 0.0
+    space_after: 0.0
+  wing_title:
+    korean_name: 날개 제목
+    font: NotoSansKR-Bold
+    font_size: 10.0
+    text_color: CMYK=0,0,0,100
+    text_align: left
+    tracking: -0.4
+    space_width: 4.0
+    scale: 100.0
+    space_before: 10.0
+    space_after: 5.0
+  publisher:
+    font: smShinShinMyungjoP-30
+    font_size: 9.5
+    text_color: CMYK=0,0,0,100
+    text_align: center
+table_styles:
+  grid:
+    border_width: 0.5
+    border_color: "#333333"
+    border_style: full
+    header_background: "#ebebeb"
+    header_text_color: "#000000"
+    body_text_color: "#000000"
+    cell_padding: 4.0
+    outer_border_width: 0.5
+    header_font_weight: bold
+  zebra:
+    border_width: 0.5
+    border_color: "#666666"
+    border_style: full
+    header_background: "#cccccc"
+    alternate_row_background: "#f7f7f7"
+    header_text_color: "#000000"
+    body_text_color: "#000000"
+    cell_padding: 4.0
+    outer_border_width: 0.5
+    header_font_weight: bold
+  striped:
+    border_width: 0.5
+    border_color: "#999999"
+    border_style: horizontal
+    alternate_row_background: "#f7f7f7"
+    header_text_color: "#000000"
+    body_text_color: "#000000"
+    cell_padding: 4.0
+    outer_border_width: 1.0
+    header_font_weight: bold
+  minimal:
+    border_width: 0.0
+    border_color: "#ffffff"
+    border_style: none
+    header_background: "#f0f0f0"
+    header_text_color: "#000000"
+    body_text_color: "#000000"
+    cell_padding: 6.0
+    outer_border_width: 0.0
+    header_font_weight: bold
+  simple:
+    border_width: 0.5
+    border_color: "#666666"
+    border_style: outer_only
+    header_text_color: "#000000"
+    body_text_color: "#000000"
+    cell_padding: 5.0
+    outer_border_width: 1.0
+    header_separator_width: 1.5
+    header_font_weight: bold
+doc_types:
+  title_page:
+    layout:
+      footer_left_content_string: "{{page}} {{book_title}}"
+      footer_right_content_string: "{{chapter_title}} {{page}}"
+      show_header_footer_on_first_page: true
+    heading_elements:
+    - element_type: title
+      style_name: title
+    styles:
+      subtitle:
+        korean_name: 부제목
+        font_size: 13.5
+      author:
+        korean_name: 저자명
+        font_size: 6.0
+      publisher:
+        text_align: justify
+        tracking: -0.4
+        space_width: 4.0
+        scale: 100.0
+        text_line_spacing: 6.0
+        bold_font: NotoSerifKR-Bold
+        emphasis_color: green
+        fill_type: none
+  blank_page:
+    layout:
+      heading_height_in_lines: 0
+      footer_left_content_string: "{{page}} {{book_title}}"
+      footer_right_content_string: "{{chapter_title}} {{page}}"
+      show_header_footer_on_first_page: true
+  copyright:
+    layout:
+      heading_height_in_lines: 0
+      footer_left_content_string: "{{page}} {{book_title}}"
+      footer_right_content_string: "{{chapter_title}} {{page}}"
+      show_header_footer_on_first_page: true
+    styles:
+      body:
+        korean_name: 본문명조
+        font: NotoSerifKR-Regular
+        font_size: 7.5
+        text_align: left
+        text_line_spacing: 15.0
+        emphasis_color: CMYK=0,0,0,100
+        emphasis_font: NotoSansKR-Thin
+      title:
+        korean_name: 제목
+        text_line_spacing: 0.0
+  inside_cover:
+    layout:
+      footer_left_content_string: "{{page}} {{book_title}}"
+      footer_right_content_string: "{{chapter_title}} {{page}}"
+      show_header_footer_on_first_page: true
+    heading_elements:
+    - element_type: title
+      style_name: title
+    - element_type: subtitle
+      style_name: subtitle
+    - element_type: author
+      style_name: author
+    - element_type: publisher
+      style_name: publisher
+    styles:
+      subtitle:
+        korean_name: 부제목
+        font_size: 13.5
+      author:
+        korean_name: 저자명
+        font_size: 6.0
+      publisher:
+        font: NotoSerifKR-Bold
+        font_size: 10.0
+        scale: 100.0
+        space_before: 0.0
+        space_after: 0.0
+  part_cover:
+    layout:
+      footer_left_content_string: "{{page}} {{book_title}}"
+      footer_right_content_string: "{{chapter_title}} {{page}}"
+      show_header_footer_on_first_page: true
+    heading_elements:
+    - element_type: title
+      style_name: title
+    - element_type: subtitle
+      style_name: subtitle
+  document_cover:
+    layout:
+      footer_left_content_string: "{{page}} {{book_title}}"
+      footer_right_content_string: "{{chapter_title}} {{page}}"
+      show_header_footer_on_first_page: true
+    heading_elements:
+    - element_type: title
+      style_name: title
+    - element_type: subtitle
+      style_name: subtitle
+    styles:
+      title:
+        korean_name: 제목
+        text_line_spacing: 0.0
+  thanks:
+    layout:
+      footer_left_content_string: "{{page}} {{book_title}}"
+      footer_right_content_string: "{{chapter_title}} {{page}}"
+      show_header_footer_on_first_page: true
+    heading_elements:
+    - element_type: title
+      style_name: title
+    styles:
+      title:
+        korean_name: 제목
+        text_line_spacing: 0.0
+  dedication:
+    layout:
+      footer_left_content_string: "{{page}} {{book_title}}"
+      footer_right_content_string: "{{chapter_title}} {{page}}"
+      show_header_footer_on_first_page: true
+    heading_elements:
+    - element_type: title
+      style_name: title
+    styles:
+      title:
+        korean_name: 제목
+        text_line_spacing: 0.0
+  foreword:
+    layout:
+      footer_left_content_string: "{{page}} {{book_title}}"
+      footer_right_content_string: "{{chapter_title}} {{page}}"
+      show_header_footer_on_first_page: true
+    heading_elements:
+    - element_type: title
+      style_name: title
+    styles:
+      title:
+        korean_name: 제목
+        text_line_spacing: 0.0
+  prologue:
+    layout:
+      footer_left_content_string: "{{page}} {{book_title}}"
+      footer_right_content_string: "{{chapter_title}} {{page}}"
+      show_header_footer_on_first_page: true
+    heading_elements:
+    - element_type: title
+      style_name: title
+    styles:
+      title:
+        korean_name: 제목
+        text_line_spacing: 0.0
+  toc:
+    layout:
+      heading_bg_gradient_start: "#ffffff"
+      heading_bg_gradient_end: "#000000"
+      page_bg_color: ''
+      header_left_content_string: ''
+      header_right_content_string: ''
+      footer_left_content_string: "{{page}} {{book_title}}"
+      footer_right_content_string: "{{chapter_title}} {{page}}"
+      show_header_footer_on_first_page: true
+    styles:
+      body:
+        korean_name: 본문명조
+        text_line_spacing: 10.0
+        fill_color: CMYK=0,0,0,0
+      h2:
+        korean_name: 중제목
+        font: NotoSerifKR-Bold
+        font_size: 12.0
+        emphasis_color: green
+        fill_type: solid
+        fill_color: CMYK=0,0,0,43
+      title:
+        korean_name: 제목
+        text_line_spacing: 0.0
+  chapter:
+    layout:
+      footer_left_content_string: "{{page}} {{book_title}}"
+      footer_right_content_string: "{{chapter_title}} {{page}}"
+      show_header_footer_on_first_page: true
+    heading_elements:
+    - element_type: title
+      style_name: title
+    styles:
+      title:
+        korean_name: 제목
+        text_line_spacing: 5.0
+      subtitle:
+        korean_name: 부제목
+        font_size: 13.5
+      author:
+        korean_name: 저자명
+        font_size: 6.0
+      quote:
+        korean_name: 인용문
+        font_size: 6.8
+      cover_title:
+        font_size: 18.0
+      cover_subtitle:
+        font_size: 10.5
+      cover_author:
+        font_size: 9.0
+      cover_publisher:
+        font_size: 6.8
+      seneca_title:
+        font_size: 6.8
+      seneca_author:
+        font_size: 6.8
+      seneca_publisher:
+        font_size: 6.8
+      body:
+        korean_name: 본문명조
+        text_line_spacing: 6.0
+        dropcap:
+          lines: 2
+          chars: 1
+          align_left_edge: true
+          scale_descenders: false
+      h2:
+        korean_name: 중제목
+        font: NotoSansKR-Regular
+        font_size: 9.5
+        bold_font: NotoSansKR-Bold
+        emphasis_color: CMYK=0,0,0,100
+        emphasis_font: NotoSansKR-Thin
+  poem:
+    layout:
+      footer_left_content_string: "{{page}} {{book_title}}"
+      footer_right_content_string: "{{chapter_title}} {{page}}"
+      show_header_footer_on_first_page: true
+    heading_elements:
+    - element_type: title
+      style_name: title
+    styles:
+      h2:
+        korean_name: 중제목
+        font: NotoSerifKR-Bold
+        font_size: 12.0
+        bold_font: NotoSerifKR-Bold
+      title:
+        korean_name: 제목
+        text_line_spacing: 0.0
+  appendix:
+    layout:
+      footer_left_content_string: "{{page}} {{book_title}}"
+      footer_right_content_string: "{{chapter_title}} {{page}}"
+      show_header_footer_on_first_page: true
+    heading_elements:
+    - element_type: title
+      style_name: title
+    styles:
+      title:
+        korean_name: 제목
+        font_size: 18.0
+        text_line_spacing: 0.0
+  epilogue:
+    layout:
+      footer_left_content_string: "{{page}} {{book_title}}"
+      footer_right_content_string: "{{chapter_title}} {{page}}"
+      show_header_footer_on_first_page: true
+    heading_elements:
+    - element_type: title
+      style_name: title
+    styles:
+      title:
+        korean_name: 제목
+        text_line_spacing: 0.0
+  help:
+    layout:
+      footer_left_content_string: "{{page}} {{book_title}}"
+      footer_right_content_string: "{{chapter_title}} {{page}}"
+      show_header_footer_on_first_page: true
+    heading_elements:
+    - element_type: title
+      style_name: title
+    styles:
+      title:
+        korean_name: 제목
+        text_line_spacing: 0.0
+  information:
+    layout:
+      footer_left_content_string: "{{page}} {{book_title}}"
+      footer_right_content_string: "{{chapter_title}} {{page}}"
+      show_header_footer_on_first_page: true
+    heading_elements:
+    - element_type: title
+      style_name: title
+    styles:
+      title:
+        korean_name: 제목
+        text_line_spacing: 0.0
+  front_page:
+    layout:
+      has_footer: false
+    heading_elements:
+    - element_type: title
+      style_name: title
+    - element_type: subtitle
+      style_name: subtitle
+    - element_type: author
+      style_name: author
+    - element_type: publisher
+      style_name: publisher
+    styles:
+      author:
+        korean_name: 표지 저자
+        font: NotoSansKR-Regular
+        font_size: 12.0
+        text_align: center
+        space_width: 4.0
+        space_before: 60.0
+        space_after: 5.0
+      publisher:
+        korean_name: 표지 출판사
+        font: NotoSansKR-Regular
+        font_size: 9.0
+        tracking: -0.4
+        space_width: 4.0
+        scale: 100.0
+        space_before: 10.0
+        space_after: 0.0
+      subtitle:
+        korean_name: 표지 부제
+        font_size: 14.0
+        tracking: -0.5
+        space_before: 0.0
+        space_after: 10.0
+      title:
+        korean_name: 표지 제목
+        text_line_spacing: 0.0
+        space_before: 80.0
+        space_after: 10.0
+  back_page:
+    layout:
+      has_footer: false
+      heading_height_in_lines: 0
+    styles:
+      body:
+        korean_name: 표지 본문
+        font: NotoSansKR-Regular
+        font_size: 10.0
+        text_align: left
+        space_before: 15.0
+        space_after: 0.0
+  seneca:
+    layout:
+      has_footer: false
+    heading_elements:
+    - element_type: title
+      style_name: title
+    - element_type: author
+      style_name: author
+    - element_type: publisher
+      style_name: publisher
+    styles:
+      author:
+        korean_name: 등 저자
+        font: NotoSansKR-Regular
+        font_size: 9.0
+        text_align: center
+        space_width: 4.0
+        space_before: 0.0
+        space_after: 0.0
+      publisher:
+        korean_name: 등 출판사
+        font: NotoSansKR-Regular
+        font_size: 9.0
+        tracking: -0.4
+        space_width: 4.0
+        scale: 100.0
+        space_before: 0.0
+        space_after: 0.0
+      title:
+        korean_name: 등 제목
+        font_size: 9.0
+        tracking: -0.4
+        space_width: 4.0
+        space_before: 0.0
+        space_after: 0.0
+  front_wing:
+    layout:
+      has_footer: false
+      heading_height_in_lines: 0
+    styles:
+      body:
+        korean_name: 날개 본문
+        font: NotoSansKR-Regular
+        font_size: 8.0
+        text_align: left
+        space_before: 0.0
+        space_after: 0.0
+      title:
+        korean_name: 날개 제목
+        font: NotoSansKR-Bold
+        font_size: 10.0
+        text_align: left
+        tracking: -0.4
+        space_width: 4.0
+        space_before: 10.0
+        space_after: 5.0
+      wing_title:
+        korean_name: 날개 제목
+        font_size: 7.5
+  back_wing:
+    layout:
+      has_footer: false
+      heading_height_in_lines: 0
+    styles:
+      body:
+        korean_name: 날개 본문
+        font: NotoSansKR-Regular
+        font_size: 8.0
+        text_align: left
+        space_before: 0.0
+        space_after: 0.0
+      title:
+        korean_name: 날개 제목
+        font: NotoSansKR-Bold
+        font_size: 10.0
+        text_align: left
+        tracking: -0.4
+        space_width: 4.0
+        space_before: 10.0
+        space_after: 5.0
+      wing_title:
+        korean_name: 날개 제목
+        font_size: 7.5

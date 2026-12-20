@@ -4,8 +4,10 @@ require "designcraft_rb"
 # BookDesignFile.fill! (stage 2a): a theme's rows replaced by a design.yml's, layered as written,
 # at the design's default size; book_write fills a book's working copy with it.
 class Design::BookDesignFileFillTest < ActiveSupport::TestCase
+  include TestPictures
   BD = DesignCraftRb::BookDesign
   LEGACY = Rails.root.join("test/fixtures/files/sample.book_design") # default size 128x188
+  REAL = "designs/classic-ko.design.yml" # book_write's published Classic, as book_design wrote it (2a Task 8b)
 
   def source = @source ||= Design::ThemeImportService.new(LEGACY).import!
 
@@ -90,5 +92,45 @@ class Design::BookDesignFileFillTest < ActiveSupport::TestCase
     assert_equal before, [ target.paper_sizes.count, target.base_paragraph_styles.count, target.table_styles.count ]
     assert_not target.changed?
     assert_equal "template", target.kind
+  end
+
+  def real_design = BD::DesignFile.parse(file_fixture(REAL).read)
+
+  def written(theme) = Design::BookDesignFile::DesignWriter.new(theme.reload).to_yaml
+
+  # { doc_type => { key => SHA-256 of the attached bytes } }, the designs with pictures only.
+  def picture_digests(theme)
+    theme.default_paper_size.document_designs.to_h do |dd|
+      found = Design::BookDesignFile::Pictures::KEYS.select { dd.public_send(it).attached? }
+      [ dd.doc_type, found.index_with { Digest::SHA256.hexdigest(dd.public_send(it).download) } ]
+    end.reject { |_, found| found.empty? }
+  end
+
+  # Spec 2026-12-21 section 6 "Round trip": rows -> file -> rows -> file.
+  test "the real Classic round-trips through rows: the same design.yml and design_sha256, no picture key" do
+    first = Design::BookDesignFile.fill!(blank_theme, real_design)
+    yaml = written(first)
+    second = Design::BookDesignFile.fill!(blank_theme, BD::DesignFile.parse(yaml))
+    assert_equal BD::DesignFile.sha256(yaml), BD::DesignFile.sha256(written(second))
+    # Not page_bg_color: it is a colour, and the real toc has page_bg_color: "".
+    refute_match(/bg_image|page_bg_(pages|fit|opacity)/, yaml)
+  end
+
+  test "with pictures added, the real Classic round-trips: the same design_sha256, the same pictures by SHA-256" do
+    first = Design::BookDesignFile.fill!(blank_theme, real_design)
+    designs = first.default_paper_size.document_designs
+    chapter = designs.find_by!(doc_type: "chapter")
+    attach_picture!(chapter, :heading_bg_image, png_bytes(30, 10))
+    attach_picture!(chapter, :page_bg_image, svg_bytes)
+    chapter.update!(heading_bg_type: "image")
+    inside = designs.find_by!(doc_type: "inside_cover")
+    attach_picture!(inside, :page_bg_image, png_bytes(12, 18))
+    inside.update!(page_bg_pages: "every", page_bg_fit: "fit", page_bg_opacity: 60)
+    yaml = written(first)
+
+    second = Design::BookDesignFile.fill!(blank_theme, BD::DesignFile.parse(yaml), images: Design::BookDesignFile::Pictures.of(first))
+    assert_equal BD::DesignFile.sha256(yaml), BD::DesignFile.sha256(written(second))
+    assert_equal picture_digests(first), picture_digests(second)
+    assert_equal 3, picture_digests(second).values.sum(&:size)
   end
 end
