@@ -3,16 +3,19 @@ module Design
     # A design's rows (Exporter#theme_attributes' shape, or DesignReader's) written onto a theme
     # that has none: its base styles, its one paper size at `page_size_mm`, the document designs
     # with their heading elements and styles, its table styles. Loader writes an imported design
-    # with it; BookDesignFile.fill! a book's working copy (book_write, stage 2).
+    # with it; BookDesignFile.fill! a book's working copy (book_write, stage 2). images: the image
+    # source (ref → a file's path) or {ref => bytes} for the pictures the designs name (spec
+    # 2026-12-21 §5); nil when they name none.
     class RowWriter
       # Never applied from a file: ids, ownership, timestamps.
       SKIPPED = %w[id created_at updated_at theme_id paper_size_id document_design_id styleable_type styleable_id
                    user_id book_id source_theme_id imported_at source_file].freeze
 
-      def initialize(theme, attributes, page_size_mm:)
+      def initialize(theme, attributes, page_size_mm:, images: nil)
         @theme = theme
         @attributes = attributes
         @page_size_mm = page_size_mm
+        @images = images
       end
 
       # The rows written; the paper size.
@@ -43,6 +46,27 @@ module Design
         design.paragraph_styles.where.not(name: styles.map { it["name"] }).delete_all
         Array(source["heading_elements"]).each { design.heading_elements.create!(row(Design::HeadingElement, it)) }
         styles.each { design.upsert_paragraph_style!(it["name"], row(Design::ParagraphStyle, it).symbolize_keys) }
+        attach_pictures(design, source)
+      end
+
+      # Each picture the layout names, attached as a fresh blob of the image source's bytes: never a
+      # blob another row has, so purging old rows never takes a picture still in use.
+      def attach_pictures(design, source)
+        Pictures::KEYS.each do |key|
+          ref = source[key] or next
+          design.public_send(key).attach(Pictures.attachable(ref, picture_bytes(ref)))
+        end
+      end
+
+      # The picture's bytes, checked against its reference; Error with no source or wrong bytes.
+      def picture_bytes(ref)
+        raise Error, "#{ref}: a picture with no image source" unless @images
+
+        bytes = DesignCraftRb::BookDesign::Images.bytes_of(@images, ref)
+        problem = DesignCraftRb::BookDesign::Images.problem(ref, bytes)
+        raise Error, problem if problem
+
+        bytes
       end
 
       # A document type's own table styles only where the host's table has the column.

@@ -4,6 +4,7 @@ require "test_helper"
 # theme. These need no designcraft-cli: the inner book is written by hand
 # (book_design_file_export_test lays real ones out).
 class Design::BookDesignFileTest < ActiveSupport::TestCase
+  include TestPictures
   LEGACY = Rails.root.join("test/fixtures/files/sample.book_design")
   PT = 72 / 25.4
 
@@ -277,11 +278,11 @@ class Design::BookDesignFileTest < ActiveSupport::TestCase
     DesignCraftRb::BookDesign::Package.write(name: name, inner_page: inner, manifest: manifest, to: File.join(@dir, "out"))
   end
 
-  def write_v6(name, design)
+  def write_v6(name, design, images: nil)
     inner = File.join(@dir, "inner_page.designcraft")
     File.binwrite(inner, inner_page_bytes)
     DesignCraftRb::BookDesign::Package.write(name: name, inner_page: inner, design: design, filename: name.parameterize,
-                                             manifest: manifest.except("version").merge("locale" => "ko"), to: File.join(@dir, "out"))
+                                             manifest: manifest.except("version").merge("locale" => "ko"), to: File.join(@dir, "out"), images: images)
   end
 
   test "a v6 package imports through its design.yml and writes the same design.yml back" do
@@ -292,6 +293,22 @@ class Design::BookDesignFileTest < ActiveSupport::TestCase
     copy = Design::BookDesignFile.import(write_v6("Classic Copy", design), font_dir: false)
     refute_equal source.id, copy.id
     assert_equal [ "Classic Copy", "ko", %w[novel essay] ], [ copy.name, copy.locale, copy.book_types ]
+    assert_equal Design::BookDesignFile::DesignWriter.new(source).to_h, Design::BookDesignFile::DesignWriter.new(copy).to_h
+  end
+
+  test "a v6 package's pictures are attached to the imported design, each a blob of its own" do
+    source = Design::BookDesignFile.import(LEGACY)
+    source.update!(book_types: %w[novel essay])
+    bytes = png_bytes(8, 6)
+    chapter = source.document_designs.find_by!(doc_type: "chapter")
+    attach_picture!(chapter, :page_bg_image, bytes)
+    design = Design::BookDesignFile::DesignWriter.new(source.reload).design
+
+    path = write_v6("Classic Pictures", design, images: Design::BookDesignFile::Pictures.of(source))
+    copy = Design::BookDesignFile.import(path, font_dir: false)
+    picture = copy.default_paper_size.document_designs.find_by!(doc_type: "chapter").page_bg_image
+    assert_equal bytes, picture.download
+    refute_equal chapter.page_bg_image.blob_id, picture.blob_id
     assert_equal Design::BookDesignFile::DesignWriter.new(source).to_h, Design::BookDesignFile::DesignWriter.new(copy).to_h
   end
 

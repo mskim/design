@@ -139,7 +139,8 @@ module Design
 
       # --- the exporter's rows ---------------------------------------------------------------
 
-      def apply_theme(theme) = RowWriter.new(theme, theme_attributes, page_size_mm: page_size_mm).write!
+      # A v6 package's pictures come from the package itself, open while the load runs.
+      def apply_theme(theme) = RowWriter.new(theme, theme_attributes, page_size_mm: page_size_mm, images: (@package.image_source if reader)).write!
 
       # --- derived from the inner book -------------------------------------------------------
 

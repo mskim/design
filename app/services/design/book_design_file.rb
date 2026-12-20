@@ -39,8 +39,10 @@ module Design
     # owner, book and state; its kind is the design's, and it has no size_overrides (a size's
     # design has none). A theme field (DesignWriter::THEME_FIELDS) the design leaves out is the
     # column's default. A published theme is refused; a failed fill changes nothing, the theme
-    # object included.
-    def fill!(theme, design)
+    # object included. images: the design's image source (ref → a file's path) or {ref => bytes}:
+    # each picture is attached as a blob of its own (spec 2026-12-21 §5); a design that names a
+    # picture with none raises Error.
+    def fill!(theme, design, images: nil)
       raise Error, "#{theme.name} (#{theme.locale}) is published; a published design never changes" if theme.published?
 
       reader = DesignReader.new(design)
@@ -51,7 +53,7 @@ module Design
         theme.base_paragraph_styles.destroy_all
         theme.table_styles.destroy_all
         theme.update!(fields.merge("kind" => design.kind, "size_overrides" => {}))
-        RowWriter.new(theme, attributes, page_size_mm: reader.page_size_mm).write!
+        RowWriter.new(theme, attributes, page_size_mm: reader.page_size_mm, images: images).write!
       end
       theme.reload
     rescue StandardError

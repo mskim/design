@@ -96,6 +96,15 @@ module Design
       end
 
       # The draft's image source: its default size's designs, the rows design.yml is written from.
+      # A picture's bytes to attach as the reference `ref` names them (RowWriter): content type and
+      # metadata from the reference, the bytes in memory (Active Storage uploads after commit, when
+      # a package's unpacked files may be gone), never identified again.
+      def attachable(ref, bytes)
+        format = File.extname(ref).delete_prefix(".")
+        { io: StringIO.new(bytes), filename: File.basename(ref), content_type: CONTENT_TYPES.fetch(format), identify: false,
+          metadata: { "sha256" => File.basename(ref, ".*"), "image_format" => format } }
+      end
+
       def of(theme) = source(theme.default_paper_size ? designs_of(theme.default_paper_size) : [])
 
       # A paper size's designs with their pictures loaded.
