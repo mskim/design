@@ -122,6 +122,15 @@ en:
       whole_book: "Whole book"
       toggle: "Expand or collapse"
 
+    sizes:
+      default_option: "%{size} · default"
+      only: "%{size} only"
+      from_rules: "%{size} by the rules"
+      derived_note: "%{size} is derived from %{default_size} by the size rules. Paragraph styles, margins and line counts changed here apply to %{size} only; layout, heading elements, objects and headers/footers are edited at %{default_size}."
+      edit_at_default: "Edited at %{default_size}"
+      doc_type_lines: "This document type's own line count: %{count} (edited at %{default_size})"
+      unavailable: "This size can't be derived: %{problems}"
+
     options:
       vertical_align:
         top: "Top"

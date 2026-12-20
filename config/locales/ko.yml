@@ -122,6 +122,15 @@ ko:
       whole_book: "책 전체"
       toggle: "열기/닫기"
 
+    sizes:
+      default_option: "%{size} · 기본"
+      only: "%{size}만"
+      from_rules: "%{size} 규칙 값"
+      derived_note: "%{size}: %{default_size}에서 크기 규칙으로 만든 판형입니다. 여기서 바꾼 문단 스타일·여백·줄 수는 %{size}에만 적용됩니다. 레이아웃·제목 요소·개체·머리글/바닥글은 %{default_size}에서 편집합니다."
+      edit_at_default: "%{default_size}에서 편집합니다"
+      doc_type_lines: "이 문서 유형의 자체 줄 수: %{count} (%{default_size}에서 편집)"
+      unavailable: "이 판형을 만들 수 없습니다: %{problems}"
+
     options:
       vertical_align:
         top: "위"

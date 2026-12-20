@@ -90,6 +90,22 @@ module Design
 
     def name_label(locale) = self.class.name_label(locale, local_name:, width_mm:, height_mm:)
 
+    # A size key's label (spec 2026-12-19 §3.1: names are labels only): the house table's name
+    # for its dimensions (신국판, A4; the English name outside Korean), else "<W>x<H>".
+    def self.key_label(key, locale = I18n.locale)
+      require "designcraft_rb"
+      rules = DesignCraftRb::BookDesign::HouseRules
+      width, height = rules.dimensions(key)
+      house = rules.size(rules.size_key(width, height))
+      name_label(locale, local_name: house&.local_name, width_mm: width, height_mm: height, en_name: house&.en_name)
+    end
+
+    # The size select's option: "A4 (210x297mm)"; a size whose label is its dimensions, "150x220mm".
+    def self.key_option_label(key, locale = I18n.locale)
+      label = key_label(key, locale)
+      label == key ? "#{key}mm" : "#{label} (#{key}mm)"
+    end
+
     def display_name
       local_name.present? ? "#{local_name} (#{width_mm.to_i}x#{height_mm.to_i}mm)" : size_name
     end

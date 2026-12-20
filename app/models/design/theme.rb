@@ -96,6 +96,20 @@ module Design
       DesignCraftRb::BookDesign::HouseRules.size_key(ps.width_mm, ps.height_mm)
     end
 
+    # The sizes the studio offers (spec 2026-12-19 §3.2), the default first; [] without a paper
+    # size. Resolver.offered_sizes reads only the design's kind, default size and size_overrides,
+    # so it is given exactly those (the rail renders on every page; writing the whole design.yml
+    # for it would cost a DesignWriter run each time). A size_overrides the file would refuse
+    # offers the default size only (Check reports the problem).
+    def offered_size_keys
+      key = size_key or return []
+      design = DesignCraftRb::BookDesign::DesignFile.new(
+        "kind" => kind, "default_size" => key, "size_overrides" => size_overrides.presence || {})
+      DesignCraftRb::BookDesign::Resolver.offered_sizes(design)
+    rescue DesignCraftRb::BookDesign::DesignFile::Invalid
+      [ key ]
+    end
+
     # The book types whose suggested size has another orientation than the default size's (a
     # design is one kind of page, spec §3); [] without a size. The validation runs only when the
     # book types change, so Check reports these too: a size can change under them.
