@@ -1,3 +1,5 @@
+require "designcraft_rb"
+
 module Design
   module Views
     module DocumentDesigns
@@ -12,6 +14,10 @@ module Design
       # differs from the rule — × returns it to the rule; body lines when this
       # design sets its own — × returns to the paper size's. Columns and gutter
       # have neither (emptying them is a 422 "필수").
+      # sized: a derived size (Design::SizedView, spec 2026-12-19 §6): the size's
+      # materialized records; a margin or the line count the size sets is :size_only
+      # ("A4만", × clears it), the others show the size's rule value as placeholder;
+      # 판형 and 단 are the default size's (read-only, no 판형 편집).
       class PageSectionContent < Design::Views::Base
         include Design::Views::FieldGroups
 
@@ -21,9 +27,11 @@ module Design
 
         # field_errors: { field => [messages] }, attempted: { field => value }
         # (a 422 re-render keeps what the user typed).
-        def initialize(document_design:, paper_size_url:, editable: true, field_errors: {}, attempted: {})
-          @design = document_design
-          @paper_size = document_design.paper_size
+        def initialize(document_design:, paper_size_url:, editable: true, field_errors: {}, attempted: {}, sized: nil)
+          @sized = sized
+          @default_design = document_design
+          @design = sized ? sized.document_design(document_design.doc_type) : document_design
+          @paper_size = sized ? sized.paper_size : document_design.paper_size
           @paper_size_url = paper_size_url
           @editable = editable
           @field_errors = field_errors.to_h.transform_keys(&:to_s)
@@ -34,7 +42,7 @@ module Design
           div(id: TARGET, class: "flex flex-col") do
             page_size_group
             margins_group
-            body_group
+            @sized ? sized_body_group : body_group
             columns_group
           end
         end
@@ -51,7 +59,7 @@ module Design
               span(class: "text-slate-800", data: { page_size_summary: true }) do
                 "#{size_label} #{mm(@paper_size.width_mm)} × #{mm(@paper_size.height_mm)} mm"
               end
-              if @editable
+              if @editable && @sized.nil?
                 # Inside turbo-frame#properties_panel: leave the frame.
                 a(href: @paper_size_url, data: { turbo_frame: "_top" },
                   class: "text-xs text-blue-600 hover:underline") { txt("edit_page_size") }
@@ -60,7 +68,7 @@ module Design
           end
         end
 
-        def size_label = @paper_size.local_name.presence || @paper_size.size_name
+        def size_label = @sized&.label || @paper_size.local_name.presence || @paper_size.size_name
         def mm(value) = value.to_d.round(1).to_s("F").delete_suffix(".0")
 
         # ── 여백 ──
@@ -84,10 +92,28 @@ module Design
 
         def margin_field(f, label_key)
           label = txt(label_key)
-          render StyleField.new(field: f, state: @paper_size.margin_changed?(f) ? :changed : :inherited, label: label,
-                                error: error(f), editable: @editable, revert_label: txt("revert_margin", field: label)) do
-            number(f, label: label, unit: :mm, step: 0.1, min: 0, value: shown(f, @paper_size[f]))
+          render StyleField.new(field: f, state: margin_state(f), label: label, source: size_source(f),
+                                parent_text: (display(@sized.base_page(f)) if @sized), error: error(f),
+                                editable: @editable, revert_label: txt("revert_margin", field: label)) do
+            number(f, label: label, unit: :mm, step: 0.1, min: 0, value: shown(f, margin_value(f)),
+                   placeholder: (display(@sized.base_page(f)) if @sized))
           end
+        end
+
+        def margin_state(f)
+          return (@paper_size.margin_changed?(f) ? :changed : :inherited) unless @sized
+
+          @sized.page_override(f).nil? ? :inherited : :size_only
+        end
+
+        # At a derived size, only what the size sets fills the control.
+        def margin_value(f) = @sized ? @sized.page_override(f) : @paper_size[f]
+
+        # "A4만" for a value the size sets, else "A4 규칙 값" (the title's "<source>: <rule value>").
+        def size_source(f)
+          return nil unless @sized
+
+          @sized.page_override(f).nil? ? I18n.t("design.sizes.from_rules", size: @sized.label) : I18n.t("design.sizes.only", size: @sized.label)
         end
 
         # Pressed when Left = Right; afterwards client state (the autosave
@@ -117,6 +143,32 @@ module Design
           end
         end
 
+        # At a derived size the body box is the size's page line count (size_overrides
+        # page.body_line_count); a doc type's own count is the default size's layout, named
+        # read-only as the default size's row holds it (the resolver scales it to this size:
+        # 20 at 신국판 is 35 at A4 in @design, so @design's count would name a number nobody set).
+        def sized_body_group
+          f = "body_line_count"
+          label = txt(f)
+          override = @sized.page_override(f)
+          rule = @sized.base_page(f).to_s
+          group_box("body", txt("body")) do
+            p(class: "mb-2 text-xs text-slate-500", data: { scope: true }) { I18n.t("design.sizes.only", size: @sized.label) }
+            render StyleField.new(field: f, state: override.nil? ? :inherited : :size_only, label: label,
+                                  source: size_source(f), parent_text: rule, error: error(f), editable: @editable,
+                                  revert_label: txt("revert_margin", field: label)) do
+              number(f, label: label, unit: :lines, step: 1, min: DesignCraftRb::BookDesign::HouseRules::MIN_BODY_LINES,
+                     max: Design::DocumentDesign::MAX_BODY_LINES, value: shown(f, override), placeholder: rule)
+            end
+            own = @default_design[:body_line_count]
+            if own
+              p(class: "mt-1.5 text-xs text-slate-500", data: { doc_type_lines: true }) do
+                I18n.t("design.sizes.doc_type_lines", count: own, default_size: @sized.default_label)
+              end
+            end
+          end
+        end
+
         # ── 단 ──
 
         def columns_group
@@ -124,10 +176,15 @@ module Design
             rows do
               plain_field("column_count") do
                 number("column_count", label: txt("column_count"), unit: :none, step: 1, min: 1,
-                       max: Design::DocumentDesign::MAX_COLUMNS, value: shown("column_count", @design.column_count))
+                       max: Design::DocumentDesign::MAX_COLUMNS, value: shown("column_count", @design.column_count), locked: @sized.present?)
               end
               plain_field("gutter") do
-                number("gutter", label: txt("gutter"), unit: :pt, step: 0.1, min: 0, value: shown("gutter", @design.gutter))
+                number("gutter", label: txt("gutter"), unit: :pt, step: 0.1, min: 0, value: shown("gutter", @design.gutter), locked: @sized.present?)
+              end
+            end
+            if @sized
+              p(class: "mt-1 text-xs text-slate-500", data: { edit_at_default: true }) do
+                I18n.t("design.sizes.edit_at_default", default_size: @sized.default_label)
               end
             end
             warnings(@design.columns_fit? ? [] : [ I18n.t("design.page_section.errors.no_column_width") ], "columns")
@@ -143,10 +200,10 @@ module Design
 
         # ── shared ──
 
-        def number(f, label:, unit:, step:, value:, min: nil, max: nil, placeholder: nil)
+        def number(f, label:, unit:, step:, value:, min: nil, max: nil, placeholder: nil, locked: false)
           render Design::Views::Inputs::NumberField.new(
             name: "page[#{f}]", form: FORM_ID, value: value, placeholder: placeholder, label: label,
-            unit: unit, step: step, min: min, max: max, disabled: !@editable)
+            unit: unit, step: step, min: min, max: max, disabled: !@editable || locked)
         end
 
         def error(f) = Array(@field_errors[f]).first

@@ -143,4 +143,50 @@ class Design::PageSectionTest < ActiveSupport::TestCase
     assert_equal ids.(content), ids.(content)
     assert_includes ids.(content), "nf-page-top_margin_mm"
   end
+
+  # ── at a derived size (spec 2026-12-19 §6) ──
+
+  def sized_content(**opts)
+    sized = Design::SizedView.for(@theme.reload, "210x297")
+    Nokogiri::HTML.fragment(Content.new(document_design: @dd, paper_size_url: URLS[:paper_size], sized: sized, **opts).call)
+  end
+
+  test "at a derived size a margin the size doesn't set is empty, with the rule's value as placeholder" do
+    I18n.with_locale(:ko) do
+      doc = sized_content
+      assert_nil input(doc, "top_margin_mm")["value"]
+      assert_equal "23.8", input(doc, "top_margin_mm")["placeholder"]
+      assert_equal [ "inherited", "A4 규칙 값: 23.8" ], [ field(doc, "top_margin_mm")["data-state"], field(doc, "top_margin_mm")["title"] ]
+      assert_equal "40", input(doc, "body_line_count")["placeholder"]
+      assert_includes doc.at_css("[data-page-size-summary]").text, "A4 210 × 297 mm"
+    end
+  end
+
+  test "what the size sets is 'A4만' with its reset" do
+    Design::SizeOverrides.new(@theme, "210x297").set_page!("top_margin_mm" => "30", "body_line_count" => "38")
+    I18n.with_locale(:ko) do
+      doc = sized_content
+      assert_equal [ "size_only", "A4만" ], [ field(doc, "top_margin_mm")["data-state"], field(doc, "top_margin_mm")["title"] ]
+      assert_equal "30.0", input(doc, "top_margin_mm")["value"]
+      assert_equal [ "size_only", "38" ], [ field(doc, "body_line_count")["data-state"], input(doc, "body_line_count")["value"] ]
+    end
+  end
+
+  test "at a derived size the page size isn't edited here and the columns are the default size's" do
+    doc = sized_content
+    assert_nil doc.at_css("a[href='#{URLS[:paper_size]}']")
+    assert input(doc, "column_count")["disabled"]
+    assert input(doc, "gutter")["disabled"]
+    refute input(doc, "top_margin_mm")["disabled"]
+    assert doc.at_css("[data-edit-at-default]")
+  end
+
+  test "a doc type's own line count is named at a derived size, read-only: the default size's row" do
+    @dd.update_columns(body_line_count: 20)
+    I18n.with_locale(:ko) do
+      assert_equal I18n.t("design.sizes.doc_type_lines", count: 20, default_size: "신국판"), sized_content.at_css("[data-doc-type-lines]").text
+    end
+    @dd.update_columns(body_line_count: nil)
+    assert_nil sized_content.at_css("[data-doc-type-lines]")
+  end
 end

@@ -1,3 +1,5 @@
+require "designcraft_rb"
+
 module Design
   # The design editor's Page section (D3). Margins are written on the paper
   # size — every doc type on it — and marked overridden; body line count,
@@ -9,6 +11,7 @@ module Design
   # (more saves are queued), the preview frame (always in print mode).
   class DocumentDesignPagesController < Design::ApplicationController
     include Design::DocumentDesignPreview
+    include Design::SizedRequest
 
     MARGIN_FIELDS = Design::PaperSize::PAGE_MARGIN_FIELDS
     PAGE_FIELDS = (MARGIN_FIELDS + Design::DocumentDesign::PAGE_DESIGN_FIELDS).freeze
@@ -19,6 +22,7 @@ module Design
     before_action :set_theme
     before_action :set_paper_size
     before_action :set_document_design
+    before_action :set_size
     before_action :ensure_theme_editable
     before_action :set_page_values, only: :update_field
     before_action :ensure_revertible_field, only: :revert_field
@@ -27,6 +31,8 @@ module Design
     # A blank value for a revertible field is the same as DELETE.
     def update_field
       values = @values.transform_values(&:strip)
+      return update_sized(values) if @sized
+
       field = values.keys.first
       return revert(field) if values.size == 1 && values[field].empty? && REVERTIBLE_FIELDS.include?(field)
 
@@ -44,7 +50,10 @@ module Design
     # DELETE page/field (field): a margin back to the rule (unmarked),
     # body_line_count back to the paper size's (nil).
     def revert_field
-      revert(params[:field].to_s)
+      field = params[:field].to_s
+      return write_sized({ field => nil }) if @sized
+
+      revert(field)
     end
 
     private
@@ -104,6 +113,53 @@ module Design
       render_saved
     end
 
+    # At a derived size (spec 2026-12-19 §6): margins and the size's line count go into
+    # size_overrides[size]; the rule's own value or a blank clears the key; columns and gutter
+    # are the default size's (403). No .db export: the theme .db holds the default size's rows.
+    def update_sized(values)
+      return head(:forbidden) unless (values.keys - REVERTIBLE_FIELDS).empty?
+
+      errors = values.to_h { |f, v| [ f, sized_error(f, v) ] }.compact
+      return render_sized_invalid(errors.transform_values { [ it ] }, values) if errors.any?
+
+      write_sized(values.to_h { |f, v| [ f, sized_value(f, v) ] }, attempted: values)
+    end
+
+    def write_sized(values, attempted: values.transform_values(&:to_s))
+      Design::SizeOverrides.new(@theme, @sized.key).set_page!(values)
+      @sized = @sized.reloaded
+      render turbo_stream: page_streams
+    rescue Design::SizeOverrides::Invalid => e
+      render_sized_invalid({ values.keys.first => e.problems }, attempted)
+    end
+
+    def sized_error(field, text)
+      return nil if text.empty?
+
+      if field == "body_line_count"
+        range = DesignCraftRb::BookDesign::HouseRules::MIN_BODY_LINES..Design::DocumentDesign::MAX_BODY_LINES
+        return page_error("not_an_integer") unless text.match?(/\A\d+\z/)
+        page_error("out_of_range", min: range.min, max: range.max) unless range.cover?(text.to_i)
+      else
+        return page_error("not_a_number") unless text.match?(/\A-?\d+(\.\d+)?\z/)
+        page_error("negative") if text.to_f.negative?
+      end
+    end
+
+    def page_error(key, **opts) = I18n.t("design.page_section.errors.#{key}", **opts)
+
+    # The value the rules already give is no override.
+    def sized_value(field, text)
+      return nil if text.empty?
+
+      number = field == "body_line_count" ? text.to_i : text.to_f
+      number == @sized.base_page(field) ? nil : text
+    end
+
+    def render_sized_invalid(messages, attempted)
+      render turbo_stream: page_streams(field_errors: messages, attempted: attempted), status: :unprocessable_entity
+    end
+
     def render_saved
       Design::ThemeDbExportService.new(@theme).export!
       render turbo_stream: page_streams
@@ -121,7 +177,7 @@ module Design
     # The component is the stream content (render_in: no layout).
     def page_streams(**content)
       component = Design::Views::DocumentDesigns::PageSectionContent.new(
-        document_design: @document_design, editable: editable?, **content,
+        document_design: @document_design, editable: editable?, sized: @sized, **content,
         paper_size_url: helpers.edit_theme_paper_size_path(@theme, @paper_size, return_to: @document_design.id))
       streams = [ turbo_stream.replace(Design::Views::DocumentDesigns::PageSectionContent::TARGET, component, method: :morph) ]
       streams << preview_frame_stream if render_preview?

@@ -17,10 +17,11 @@ module Design
         # Never reverted: emptying one is a 422 "필수", not a DELETE.
         REQUIRED_FIELDS = %w[column_count gutter].freeze
 
-        def initialize(document_design:, urls:, editable: true)
+        def initialize(document_design:, urls:, editable: true, sized: nil)
           @document_design = document_design
           @urls = urls
           @editable = editable
+          @sized = sized
         end
 
         def view_template
@@ -31,7 +32,7 @@ module Design
                    data: { "design--style-autosave-target": "status" })
             end
             render PageSectionContent.new(document_design: @document_design, paper_size_url: @urls[:paper_size],
-                                          editable: @editable)
+                                          editable: @editable, sized: @sized)
           end
         end
 
