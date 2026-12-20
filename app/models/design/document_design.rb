@@ -7,6 +7,7 @@ module Design
     has_many :paragraph_styles, as: :styleable, class_name: "Design::ParagraphStyle", dependent: :destroy
     has_many :heading_elements, -> { order(:position) }, class_name: "Design::HeadingElement", dependent: :destroy
     has_one_attached :heading_bg_image
+    has_one_attached :page_bg_image
     include Design::PageSectionFields
 
     accepts_nested_attributes_for :heading_elements, allow_destroy: true
@@ -89,6 +90,31 @@ module Design
     LOGO_POSITIONS = %w[left center right].freeze
     validates :logo_position, inclusion: { in: LOGO_POSITIONS }, allow_nil: true
     validates :image_opacity, numericality: { only_integer: true, in: 0..100 }, allow_nil: true
+
+    # Images B (spec 2026-12-21 §4.2): a page type's full-page background picture (page_bg_image) and
+    # how it shows: on the opening page or every page, filling the page and its bleed or fitted in
+    # it, its opacity in percent. Cover pieces have their own panel images and no page background.
+    # designcraft_rb's Images::COVER_PIECES / PAGES / FITS (a test pins them; the model doesn't load
+    # designcraft_rb).
+    PAGE_BACKGROUND_EXCLUDED = (COVER_PANEL_TYPES + %w[document_cover]).freeze
+    PAGE_BG_PAGES = %w[opening every].freeze
+    PAGE_BG_FITS = %w[fill fit].freeze
+    PAGE_BACKGROUND_DEFAULTS = { pages: "opening", fit: "fill", opacity: 100 }.freeze
+    validates :page_bg_pages, inclusion: { in: PAGE_BG_PAGES }, if: -> { has_attribute?(:page_bg_pages) }
+    validates :page_bg_fit, inclusion: { in: PAGE_BG_FITS }, if: -> { has_attribute?(:page_bg_fit) }
+    validates :page_bg_opacity, numericality: { only_integer: true, in: 0..100 }, if: -> { has_attribute?(:page_bg_opacity) }
+    validate :no_page_background_on_cover_piece
+
+    # The host has the page background columns (book_write migrates them in images plan C).
+    def self.page_background_columns? = column_names.include?("page_bg_pages")
+
+    # How the page background shows: { pages:, fit:, opacity: (0–100) }; the defaults where the
+    # host has no columns yet.
+    def page_background_settings
+      return PAGE_BACKGROUND_DEFAULTS unless has_attribute?(:page_bg_pages)
+
+      { pages: page_bg_pages || "opening", fit: page_bg_fit || "fill", opacity: page_bg_opacity || 100 }
+    end
 
     PHOTO_FITS = %w[cover contain].freeze
     # The front wing's grid is the flap panel's, fixed at 6 x 12 whatever the
@@ -681,6 +707,12 @@ module Design
     end
 
     private
+
+    def no_page_background_on_cover_piece
+      return unless PAGE_BACKGROUND_EXCLUDED.include?(doc_type) && page_bg_image.attached?
+
+      errors.add(:page_bg_image, :cover_piece, message: "a cover piece has its own panel images, no page background")
+    end
 
     # Only the fields this save names, and only the ones this doc type's
     # inspector owns — a field belonging to the other inspector is rejected by

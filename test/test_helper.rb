@@ -80,3 +80,32 @@ module TypedTableStyles
     Design::TableStyle.reset_column_information
   end
 end
+
+require "zlib"
+
+# Pictures for the image tests (Images B): PNG bytes of a given pixel size, real (a solid colour)
+# or only the header (enough for the format, the reference and DesignCraftRb::ImageSize; nothing
+# decodes it), a JPEG header, and an SVG.
+module TestPictures
+  def png_bytes(width, height, header_only: false)
+    chunk = ->(type, data) { [ data.bytesize ].pack("N") + type.b + data + [ Zlib.crc32(type.b + data) ].pack("N") }
+    head = "\x89PNG\r\n\x1A\n".b + chunk.("IHDR", [ width, height, 8, 2, 0, 0, 0 ].pack("NNCCCCC"))
+    return head if header_only
+
+    rows = ("\x00".b + ("\xCC\x22\x22".b * width)) * height
+    head + chunk.("IDAT", Zlib::Deflate.deflate(rows)) + chunk.("IEND", "".b)
+  end
+
+  def jpeg_header(width, height)
+    "\xFF\xD8\xFF\xE0\x00\x10JFIF\x00\x01\x01\x00\x00\x01\x00\x01\x00\x00".b + "\xFF\xC0\x00\x11\x08".b +
+      [ height, width ].pack("nn") + "\x03\x01\x22\x00\x02\x11\x01\x03\x11\x01\xFF\xD9".b
+  end
+
+  def svg_bytes = %(<svg xmlns="http://www.w3.org/2000/svg" width="120" height="80"><rect width="120" height="80" fill="#c33"/></svg>).b
+
+  # Attaches bytes as dd's picture `key` as the studio's upload does: no format check.
+  def attach_picture!(dd, key, bytes, filename: "picture.bin")
+    dd.public_send(key).attach(io: StringIO.new(bytes), filename: filename, content_type: "application/octet-stream")
+    dd.public_send(key)
+  end
+end

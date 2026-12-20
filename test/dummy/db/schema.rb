@@ -100,6 +100,9 @@ ActiveRecord::Schema[8.1].define(version: 2) do
     t.string "toc_v_align"
     t.string "layout_class", default: "RLayout::RDocument"
     t.string "page_bg_color"
+    t.string "page_bg_fit", default: "fill", null: false
+    t.integer "page_bg_opacity", default: 100, null: false
+    t.string "page_bg_pages", default: "opening", null: false
     t.integer "page_count"
     t.string "page_type"
     t.integer "paper_size_id", null: false
