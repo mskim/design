@@ -68,11 +68,18 @@ module Design
     # unsaved edits, so it is never read from or written to the cache: each
     # render goes to its own live/<token> folder (served by token, never
     # re-rendered), leaving the saved design's cache alone.
-    def initialize(document_design, paper_size: nil, print_mode: false, live: false)
+    # cache_dir: a materialized design's own cache (a derived size, spec 2026-12-19 §6): a path
+    # under tmp/previews that names the design (Design::SizedView: derived/<theme>/<size>/
+    # <doc_type>/<design.yml sha12>), used in place of dd_<id>. Its records are unsaved (no ids,
+    # no timestamps), so the fingerprint keeps only what the path doesn't name.
+    def initialize(document_design, paper_size: nil, print_mode: false, live: false, cache_dir: nil)
+      raise ArgumentError, "a live preview has no cache_dir" if live && cache_dir
+
       @document_design = document_design
       @paper_size = paper_size || document_design.paper_size
       @print_mode = print_mode == true && document_design.binding_applies?
       @live_token = SecureRandom.hex(8) if live
+      @cache_dir = cache_dir&.to_s
     end
 
     def print_mode? = @print_mode
@@ -117,7 +124,12 @@ module Design
         # The PDF, not the MAX_PREVIEW_PAGES overlay slots, is the page count.
         pages = pages.first(rendered)
         publish_pages(work, pages.size)
-        @live_token ? prune_live_renders : save_cache_stamp(pages)
+        if @live_token
+          prune_live_renders
+        else
+          save_cache_stamp(pages)
+          prune_stale_designs if @cache_dir
+        end
 
         result_hash(pages)
       rescue StandardError, LoadError => e
@@ -147,7 +159,7 @@ module Design
     # Print mode renders into a subfolder, so publish_pages' preview_*.jpg glob
     # never sees the other mode's pages, and a normal clear_cache removes both.
     def preview_dir
-      base = Rails.root.join("tmp", "previews", "dd_#{document_design.id}")
+      base = Rails.root.join("tmp", "previews", @cache_dir || "dd_#{document_design.id}")
       return base.join("live", @live_token) if @live_token
       @print_mode ? base.join("print") : base
     end
@@ -160,16 +172,30 @@ module Design
       end
     end
 
+    # Earlier design.yml versions of this derived design (cache_dir's last part is the sha): an
+    # edit starts a new folder, so the old ones go once idle (LIVE_TTL, as live renders).
+    def prune_stale_designs
+      design_dir = Rails.root.join("tmp", "previews", @cache_dir).to_s
+      Dir[File.join(File.dirname(design_dir), "*")].each do |dir|
+        next if dir == design_dir
+        FileUtils.rm_rf(dir) if File.mtime(dir) < LIVE_TTL.ago
+      end
+    end
+
     # Private per-call working dir (unique per generation) so concurrent renders of
     # the same document never share a PDF. Under tmp/previews so the published
     # JPG rename stays on a single filesystem (atomic).
     def work_dir
-      Rails.root.join("tmp", "previews", ".work", "dd_#{document_design.id}_#{SecureRandom.hex(8)}")
+      name = @cache_dir ? @cache_dir.tr("/", "_") : "dd_#{document_design.id}"
+      Rails.root.join("tmp", "previews", ".work", "#{name}_#{SecureRandom.hex(8)}")
     end
 
     # Styles resolve theme base → chapter → this design, so the chapter layer is
     # part of the key. Row counts catch deletions, which don't bump max(updated_at).
     def cache_fingerprint_parts
+      # A materialized design: cache_dir names it (and its sha changes with every edit).
+      return [ sample_content.fingerprint, designcraft_cache_part, (PRINT_CACHE_VERSION if @print_mode) ].compact if @cache_dir
+
       chapter = document_design.chapter_design
       timestamps = [
         document_design.updated_at,
