@@ -30,6 +30,26 @@ module Design
     # A theme's size (default its first) written to the folder `to`; the file's path.
     def export(theme, to:, **options) = Exporter.new(theme, **options).export!(to)
 
+    # Replaces `theme`'s rows (its paper size and document designs, base and table styles, base
+    # fonts) with `design`'s (a DesignCraftRb::BookDesign::DesignFile) at the design's default
+    # size, layered as written: nothing seeded, compacted or exported (the caller exports).
+    # book_write fills a book's working copy with the design its published file resolves to at
+    # the book's size (Resolved#design). The theme keeps its name, locale, owner, book and state;
+    # its kind is the design's, and it has no size_overrides (a size's design has none).
+    def fill!(theme, design)
+      reader = DesignReader.new(design)
+      attributes = reader.theme_attributes
+      Design::Theme.transaction do
+        theme.paper_sizes.destroy_all
+        theme.base_paragraph_styles.destroy_all
+        theme.table_styles.destroy_all
+        fonts = DesignWriter::THEME_FIELDS.to_h { [ it, attributes["theme"][it] ] }
+        theme.update!(fonts.merge("kind" => design.kind, "size_overrides" => {}))
+        RowWriter.new(theme, attributes, page_size_mm: reader.page_size_mm).write!
+      end
+      theme.reload
+    end
+
     # A size within SIZE_TOLERANCE_MM of a PaperSize::STANDARD_SIZES entry takes its names.
     SIZE_TOLERANCE_MM = 0.5
 

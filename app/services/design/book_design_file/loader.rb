@@ -26,9 +26,7 @@ module Design
     # (NameTaken) instead.
     class Loader
       THEME_FIELDS = %w[base_body_font base_body_font_size base_heading_font description].freeze
-      # Never applied from a file: ids, ownership, timestamps.
-      SKIPPED = %w[id created_at updated_at theme_id paper_size_id document_design_id styleable_type styleable_id
-                   user_id book_id source_theme_id imported_at source_file].freeze
+      SKIPPED = RowWriter::SKIPPED
       # Roles a heading font is read from, first found. Not h1: the title is the heading
       # box's `title`, and h1 is no style (it only divides documents in an import).
       HEADING_ROLES = %w[title h2].freeze
@@ -135,41 +133,7 @@ module Design
 
       # --- the exporter's rows ---------------------------------------------------------------
 
-      def apply_theme(theme)
-        Array(theme_attributes["paragraph_styles"]).each { theme.base_paragraph_styles.create!(row(Design::ParagraphStyle, it)) }
-        paper_size = create_paper_size(theme, theme_attributes.fetch("paper_size") { raise Error, "manifest.json: theme has no paper_size" })
-        Array(theme_attributes["document_designs"]).each { create_document_design(paper_size, it) }
-        table_rows(theme_attributes["table_styles"]).each { theme.table_styles.create!(it) }
-      end
-
-      # At the file's size (page_size_mm: design.yml's default_size, else the inner book's); the
-      # file's override marks, not the ones an explicit creation
-      # sets (PaperSize#capture_explicit_overrides marks every field given).
-      def create_paper_size(theme, source)
-        width, height = page_size_mm
-        paper_size = theme.paper_sizes.create!(row(Design::PaperSize, source).merge("width_mm" => width, "height_mm" => height))
-        paper_size.update_column(:overridden_fields, source["overridden_fields"]) if source["overridden_fields"].is_a?(Array)
-        paper_size
-      end
-
-      # Its rows replace what creating it generated (DefaultGenerator's scaled headings).
-      def create_document_design(paper_size, source)
-        design = paper_size.document_designs.create!(row(Design::DocumentDesign, source))
-        styles = Array(source["paragraph_styles"])
-        design.paragraph_styles.where.not(name: styles.map { it["name"] }).delete_all
-        Array(source["heading_elements"]).each { design.heading_elements.create!(row(Design::HeadingElement, it)) }
-        styles.each { design.upsert_paragraph_style!(it["name"], row(Design::ParagraphStyle, it).symbolize_keys) }
-      end
-
-      # A document type's own table styles only where the host's table has the column.
-      def table_rows(rows)
-        Array(rows).reject { it["doc_type"].present? && !Design::TableStyle.typed? }.map { row(Design::TableStyle, it) }
-      end
-
-      # The source's fields the model has (a host may lack some), less ids and timestamps.
-      def row(model, source)
-        source.to_h.slice(*model.column_names).except(*SKIPPED)
-      end
+      def apply_theme(theme) = RowWriter.new(theme, theme_attributes, page_size_mm: page_size_mm).write!
 
       # --- derived from the inner book -------------------------------------------------------
 

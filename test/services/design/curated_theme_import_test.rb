@@ -75,10 +75,8 @@ class Design::CuratedThemeImportTest < ActiveSupport::TestCase
   test "the new size's override marks are the ones the Loader gives the same row" do
     import.import!
     row = SQLite3::Database.new(FILE, results_as_hash: true).then { |db| db.execute("SELECT * FROM paper_sizes").find { it["width_mm"].to_i == 152 }.tap { db.close } }
-    loader = Design::BookDesignFile::Loader.allocate
-    loader.instance_variable_set(:@page_size_mm, [ 152, 225 ])
     other = Design::Theme.create!(name: "Other", locale: "ko")
-    expected = loader.send(:create_paper_size, other, row).reload.overridden_fields
+    expected = Design::BookDesignFile::RowWriter.new(other, {}, page_size_mm: [ 152, 225 ]).send(:create_paper_size, row).reload.overridden_fields
     assert_equal expected.sort, @theme.reload.default_paper_size.overridden_fields.sort
   end
 
