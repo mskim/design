@@ -53,9 +53,18 @@ module Design
     # The design at this size: the default size scaled by the rules, then size_overrides[key].
     def resolved = @resolved ||= resolve(design)
 
-    # The design at this size by the rules alone (size_overrides[key] left out): what a field
-    # shows when the size doesn't set it, and what an edit is compared with.
-    def base = @base ||= resolve(without_override)
+    # doc_type's styles as this size's other layers give them (its own size_overrides[key] styles
+    # left out; a chapter-level or theme-level override at the size stays, as the Resolver layers
+    # theme, chapter, own): what a field shows when the size doesn't set it on doc_type, and what
+    # an edit is compared with.
+    def style_base(doc_type)
+      (@style_bases ||= {})[doc_type] ||= resolve do
+        without { |o| o.dig("doc_types", doc_type)&.delete("styles") }
+      end
+    end
+
+    # The size with only its own page section left out (the rules' margins and line count).
+    def page_base = @page_base ||= resolve { without { |o| o.delete("page") } }
 
     # This size's override as stored ({} when none).
     def override = design.size_overrides[@key] || {}
@@ -73,7 +82,7 @@ module Design
     def style_state(doc_type, name)
       fields = style_override(doc_type, name)
       own = (Design::ParagraphStyle.new(styleable_type: "Design::DocumentDesign", name: name, **fields.symbolize_keys) if fields.any?)
-      parent = base.styles(doc_type)[name] || {}
+      parent = style_base(doc_type).styles(doc_type)[name] || {}
       { own: own, parent_values: Design::ParagraphStyle::STYLE_FIELDS.index_with { parent[it] },
         changed_fields: Design::ParagraphStyle::STYLE_FIELDS & fields.keys, user_fields: [], has_parent: true }
     end
@@ -90,11 +99,11 @@ module Design
     # nothing), and what the rules alone give.
     def page_override(column) = page_value(override["page"] || {}, column)
 
-    def base_page(column) = page_value(base.page, column)
+    def base_page(column) = page_value(page_base.page, column)
 
     def preview_service(doc_type, print_mode: false)
       Design::PreviewService.new(document_design(doc_type), paper_size: paper_size, print_mode: print_mode,
-                                 cache_dir: File.join("derived", @theme.id.to_s, @key, doc_type, sha[0, 12]))
+                                 cache_dir: File.join("derived", @theme.id.to_s, @theme.locale.to_s, @key, doc_type, sha[0, 12]))
     end
 
     private
@@ -107,20 +116,19 @@ module Design
       raise Unavailable, e.message
     end
 
-    def resolve(file)
-      BD::Resolver.new(file, size: @key).call
-    rescue BD::Error => e
-      raise Unavailable, e.message
+    def resolve(file = nil)
+      BD::Resolver.new(file || yield, size: @key).call
+    rescue BD::Error, BD::DesignFile::Invalid => e
+      raise Unavailable, (e.respond_to?(:problems) ? e.problems.join("; ") : e.message)
     end
 
-    def without_override
+    # The draft's design file with size_overrides[key] changed by the block (the key stays, as {}
+    # when it empties: a template design offers a size only by naming it).
+    def without
       data = design.data.deep_dup
-      rest = (data["size_overrides"] || {}).except(@key)
-      if rest.empty?
-        data.delete("size_overrides")
-      else
-        data["size_overrides"] = rest
-      end
+      overrides = (data["size_overrides"] ||= {})
+      overrides[@key] = (overrides[@key] || {}).dup
+      yield overrides[@key]
       BD::DesignFile.new(data)
     end
 

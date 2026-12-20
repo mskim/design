@@ -74,6 +74,7 @@ module Design
     # no timestamps), so the fingerprint keeps only what the path doesn't name.
     def initialize(document_design, paper_size: nil, print_mode: false, live: false, cache_dir: nil)
       raise ArgumentError, "a live preview has no cache_dir" if live && cache_dir
+      check_cache_dir!(cache_dir) if cache_dir
 
       @document_design = document_design
       @paper_size = paper_size || document_design.paper_size
@@ -83,6 +84,16 @@ module Design
     end
 
     def print_mode? = @print_mode
+
+    CACHE_SIBLING = /\A\h{12}\z/
+
+    def check_cache_dir!(dir)
+      parts = dir.to_s.split("/")
+      return if !dir.to_s.start_with?("/") && parts.size >= 2 && parts.exclude?("..")
+
+      raise ArgumentError, "cache_dir must be a relative path of at least 2 parts without ..: #{dir.inspect}"
+    end
+    private :check_cache_dir!
 
     LIVE_TOKEN = /\A[0-9a-f]{16}\z/
     LIVE_TTL = 10.minutes
@@ -97,6 +108,8 @@ module Design
     # Returns { success:, page_count:, pages: [{ jpg_path:, overlay_data: }], page_width:, page_height:, print_mode:, error: }
     # jpg_path/overlay_data are also present as page-1 aliases for callers that only show the first page.
     def generate
+      raise ArgumentError, "an unsaved design needs a cache_dir" if @cache_dir.nil? && !@live_token && document_design.id.nil?
+
       cached = load_cached_preview unless @live_token
       return cached if cached
 
@@ -170,6 +183,8 @@ module Design
         next if dir == preview_dir.to_s
         FileUtils.rm_rf(dir) if File.mtime(dir) < LIVE_TTL.ago
       end
+    rescue SystemCallError => e
+      Rails.logger.warn("preview prune skipped: #{e.message}")
     end
 
     # Earlier design.yml versions of this derived design (cache_dir's last part is the sha): an
@@ -177,9 +192,11 @@ module Design
     def prune_stale_designs
       design_dir = Rails.root.join("tmp", "previews", @cache_dir).to_s
       Dir[File.join(File.dirname(design_dir), "*")].each do |dir|
-        next if dir == design_dir
+        next if dir == design_dir || !File.basename(dir).match?(CACHE_SIBLING)
         FileUtils.rm_rf(dir) if File.mtime(dir) < LIVE_TTL.ago
       end
+    rescue SystemCallError => e
+      Rails.logger.warn("preview prune skipped: #{e.message}")
     end
 
     # Private per-call working dir (unique per generation) so concurrent renders of

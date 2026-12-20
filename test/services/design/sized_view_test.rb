@@ -43,7 +43,7 @@ class Design::SizedViewTest < ActiveSupport::TestCase
     Design::SizeOverrides.new(@theme, A4).set_style!("chapter", "title", "font_size" => "40")
     view = sized
     assert_equal 40.0, view.resolved.styles("chapter")["title"]["font_size"]
-    assert_equal 31.5, view.base.styles("chapter")["title"]["font_size"]
+    assert_equal 31.5, view.style_base("chapter").styles("chapter")["title"]["font_size"]
 
     state = view.style_state("chapter", "title")
     assert_equal [ "font_size" ], state[:changed_fields]
@@ -54,6 +54,38 @@ class Design::SizedViewTest < ActiveSupport::TestCase
     assert_equal [], state[:user_fields]
     assert_nil view.style_state("chapter", "body")[:own]
     assert_equal [ "title" ], view.overridden_styles("chapter")
+  end
+
+  test "a chapter-level override counts as inherited for another doc type" do
+    @ps.document_designs.create!(doc_type: "foreword")
+    Design::SizeOverrides.new(@theme, A4).set_style!("chapter", "body", "font_size" => "11")
+    view = sized
+    assert_equal 11.0, view.resolved.styles("foreword")["body"]["font_size"]
+    assert_equal 11.0, view.style_state("foreword", "body")[:parent_values]["font_size"]
+    assert_equal 10.0, view.style_state("chapter", "body")[:parent_values]["font_size"]
+  end
+
+  test "the page base ignores a style override; a page override doesn't touch style bases" do
+    Design::SizeOverrides.new(@theme, A4).set_style!("chapter", "title", "font_size" => "40")
+    assert_equal 23.8, sized.base_page("top_margin_mm")
+    Design::SizeOverrides.new(@theme, A4).set_page!("top_margin_mm" => "30")
+    assert_equal 31.5, sized.style_base("chapter").styles("chapter")["title"]["font_size"]
+    assert_equal 23.8, sized.base_page("top_margin_mm")
+  end
+
+  test "a template theme's size stays offered while the base is read" do
+    @theme.update_columns(kind: "template")
+    Design::SizeOverrides.new(@theme.reload, A4).set_page!("body_line_count" => "38")
+    view = sized
+    assert_equal 38, view.page_override("body_line_count")
+    assert_equal @ps.body_line_count, view.base_page("body_line_count"), "the template size has no rules to scale by"
+    assert_nothing_raised { view.style_state("chapter", "title") }
+  end
+
+  test "the locale is part of the derived cache path" do
+    ko = sized.preview_service("chapter").send(:preview_dir).to_s
+    @theme.update_columns(locale: "en")
+    assert_not_equal ko, sized.preview_service("chapter").send(:preview_dir).to_s
   end
 
   test "page values: what this size sets, and the rule" do
@@ -70,7 +102,7 @@ class Design::SizedViewTest < ActiveSupport::TestCase
     view = sized
     service = view.preview_service("chapter", print_mode: true)
     assert service.print_mode?
-    expected = Rails.root.join("tmp/previews/derived/#{@theme.id}/#{A4}/chapter/#{view.sha[0, 12]}/print").to_s
+    expected = Rails.root.join("tmp/previews/derived/#{@theme.id}/ko/#{A4}/chapter/#{view.sha[0, 12]}/print").to_s
     assert_equal expected, service.send(:preview_dir).to_s
   end
 

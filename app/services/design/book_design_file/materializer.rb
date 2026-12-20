@@ -16,10 +16,10 @@ module Design
     # Fields the records have no column for are not applied; each is reported in #warnings (with
     # the resolved design's own warnings), so a typo like `font_sise` is not silent.
     #
-    # Preview cache caveat: PreviewService caches under `tmp/previews/dd_#{id}` with a fingerprint
-    # of ids, updated_at and counts. All of those are nil or 0 for unsaved records, so every
-    # materialized design of a doc type would share one cache entry. A caller that renders
-    # materialized previews (stage 1c) must give them their own key (size + design.yml sha256) first.
+    # Preview cache caveat: PreviewService's own dd_<id> cache and fingerprint see nothing of
+    # unsaved records (no ids, timestamps or counts), so a materialized design must be rendered
+    # with PreviewService's cache_dir: (see Design::SizedView#preview_service: theme, locale,
+    # size, doc type and the design.yml sha); without one the constructor refuses it.
     class Materializer
       THEME_FIELDS = %w[base_body_font base_body_font_size base_heading_font].freeze
       MARGINS = { "top" => :top_margin_mm, "bottom" => :bottom_margin_mm, "left" => :left_margin_mm,

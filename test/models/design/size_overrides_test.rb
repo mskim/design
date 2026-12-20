@@ -32,6 +32,13 @@ class Design::SizeOverridesTest < ActiveSupport::TestCase
     assert_empty stored.to_h
   end
 
+  test "clearing a template theme's last field keeps its size named" do
+    @theme.update_columns(kind: "template")
+    at.set_page!("body_line_count" => "38")
+    at.clear_page!(%w[body_line_count])
+    assert_equal({ A4 => {} }, stored)
+  end
+
   test "the key is canonical" do
     assert_equal A4, at("210.0x297").key
   end

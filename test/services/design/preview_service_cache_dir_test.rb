@@ -69,6 +69,15 @@ class Design::PreviewServiceCacheDirTest < ActiveSupport::TestCase
     assert File.exist?(fresh), "a version touched within LIVE_TTL stays"
   end
 
+  test "cache_dir must be relative, without .., of 2+ parts; an unsaved design needs one" do
+    dd = @m.document_design("chapter")
+    ps = @m.paper_size
+    [ "/abs/x/y", "a/../b", "single" ].each do |bad|
+      assert_raises(ArgumentError, bad) { Design::PreviewService.new(dd, paper_size: ps, cache_dir: bad) }
+    end
+    assert_raises(ArgumentError) { Design::PreviewService.new(dd, paper_size: ps).generate }
+  end
+
   test "a saved design keeps dd_<id>; live and cache_dir together are refused" do
     theme = Design::Theme.create!(name: "PC #{SecureRandom.hex(3)}", locale: "ko")
     ps = theme.paper_sizes.create!(size_name: "신국판", width_mm: 152, height_mm: 225)

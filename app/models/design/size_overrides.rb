@@ -5,7 +5,8 @@ module Design
   # size key, each part merged into its own level by the Resolver; §6: the studio's edits at a
   # derived size). A value is cast to what design.yml carries (style fields by their
   # ParagraphStyle column, margins as Float mm, the line count as Integer); nil or blank clears
-  # the key, and mappings left empty go. Each write is validated as the whole design
+  # the key, and mappings left empty go (a template theme keeps its size's key, as {}: it offers
+  # the size only by naming it). Each write is validated as the whole design
   # (DesignWriter → DesignFile → Resolver at the size) and stored with update_column: the
   # default size's rows don't change, so theme.updated_at (part of every default-size preview's
   # cache key) stays, and no callback re-exports anything.
@@ -77,7 +78,7 @@ module Design
         override = all[@key] || {}
         yield override
         prune!(override)
-        if override.empty?
+        if override.empty? && @theme.kind != "template"
           all.delete(@key)
         else
           all[@key] = override
