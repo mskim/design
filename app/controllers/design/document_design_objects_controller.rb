@@ -12,11 +12,15 @@ module Design
   # anything else — a photo field on copyright, any of them on chapter — is a 400.
   class DocumentDesignObjectsController < Design::ApplicationController
     include Design::DocumentDesignPreview
+    include Design::SizedRequest
 
     before_action :set_theme
     before_action :set_paper_size
     before_action :set_document_design
+    before_action :set_size
     before_action :ensure_theme_editable
+    # Objects are the default size's (spec 2026-12-19 §6, 1c).
+    before_action :default_size_only
     before_action :set_object_values, only: :update_field
     before_action :ensure_object_field, only: :revert_field
 

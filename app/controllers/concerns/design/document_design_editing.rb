@@ -42,7 +42,7 @@ module Design
     end
 
     def properties_panel
-      render Design::Views::DocumentDesigns::PropertiesPanel.new(theme: @theme, paper_size: @paper_size, document_design: @document_design, editable: editable?, tab: params[:tab])
+      render Design::Views::DocumentDesigns::PropertiesPanel.new(theme: @theme, paper_size: @paper_size, document_design: @document_design, editable: editable?, tab: params[:tab], sized: @sized)
     end
 
     # Old style links (panel?level=…&style_id=…, pre-D2b bookmarks and
@@ -52,7 +52,7 @@ module Design
       return head(:not_found) unless KNOWN_STYLE_LEVELS.include?(params[:level])
       style = find_panel_style(params[:level], params[:style_id])
       redirect_to helpers.theme_paper_size_document_design_style_path(
-        @theme, @paper_size, @document_design, style.name, preview_mode: params[:preview_mode].presence)
+        @theme, @paper_size, @document_design, style.name, preview_mode: params[:preview_mode].presence, size: @sized&.key)
     rescue ActiveRecord::RecordNotFound
       fall_back_to_document_view
     end

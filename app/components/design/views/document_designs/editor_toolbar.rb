@@ -2,19 +2,24 @@ module Design
   module Views
     module DocumentDesigns
       class EditorToolbar < Design::Views::Base
-        def initialize(theme:, paper_size:, document_design:)
+        def initialize(theme:, paper_size:, document_design:, sized: nil)
           @theme = theme
           @paper_size = paper_size
           @document_design = document_design
+          @sized = sized
         end
 
         def view_template
           div(class: "flex items-center gap-1.5 text-sm") do
-            a(href: helpers.theme_path(@theme),
+            a(href: helpers.theme_path(@theme, size: @sized&.key),
               class: "text-slate-500 hover:text-slate-900") { @theme.name }
             span(class: "text-slate-400") { "/" }
-            a(href: helpers.edit_theme_paper_size_path(@theme, @paper_size),
-              class: "text-slate-500 hover:text-slate-900") { @paper_size.display_name }
+            if @sized # a derived size has no settings page
+              span(class: "text-slate-500", data: { size_crumb: @sized.key }) { @sized.label }
+            else
+              a(href: helpers.edit_theme_paper_size_path(@theme, @paper_size),
+                class: "text-slate-500 hover:text-slate-900") { @paper_size.display_name }
+            end
             span(class: "text-slate-400") { "/" }
             doc_type_dropdown
           end
@@ -41,7 +46,7 @@ module Design
               Design::DocumentDesign.interior_for(@paper_size).each do |dd|
                 current = dd.id == @document_design.id
                 a(
-                  href: helpers.edit_theme_paper_size_document_design_path(@theme, @paper_size, dd),
+                  href: helpers.edit_theme_paper_size_document_design_path(@theme, @paper_size, dd, size: @sized&.key),
                   class: "block px-3 py-1.5 text-sm #{current ? "bg-blue-50 text-blue-700 font-medium" : "text-slate-700 hover:bg-slate-50"}"
                 ) { plain doc_type_label(dd.doc_type) }
               end

@@ -37,15 +37,23 @@ module Design
       @return_design = id.present? ? @theme.document_designs.find_by(id: id) : nil
     end
 
+    # The derived size the editor was showing (size=<key>, spec 2026-12-19 §6): kept only when
+    # the theme offers it and it isn't the default size; anything else is dropped.
+    def return_size
+      return @return_size if defined?(@return_size)
+      key = params[:size]
+      @return_size = (key if key.is_a?(String) && key != @theme.size_key && @theme.offered_size_keys.include?(key))
+    end
+
     def return_url
       dd = return_design
-      dd ? design.edit_theme_paper_size_document_design_path(@theme, dd.paper_size, dd) : design.theme_path(@theme)
+      dd ? design.edit_theme_paper_size_document_design_path(@theme, dd.paper_size, dd, size: return_size) : design.theme_path(@theme)
     end
 
     def edit_component(text, error: nil)
       Design::Views::SampleContents::Edit.new(
         theme: @theme, doc_type: @doc_type, content: @content, text: text, error: error,
-        return_design: return_design)
+        return_design: return_design, return_size: return_size)
     end
   end
 end

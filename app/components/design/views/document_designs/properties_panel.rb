@@ -9,11 +9,17 @@ module Design
 
         # tab: the tab open on render (Back from a style panel → "typography");
         # anything unknown opens 레이아웃.
-        def initialize(theme:, paper_size:, document_design:, editable: true, tab: nil)
+        # sized: a derived size (Design::SizedView, spec 2026-12-19 §6). The Page section and
+        # the paragraph styles edit that size (editable as the theme is); the tabs form —
+        # layout, heading elements, objects, header/footer — is the default size's: read-only,
+        # no Save, a note naming the default size.
+        def initialize(theme:, paper_size:, document_design:, editable: true, tab: nil, sized: nil)
           @theme = theme
           @paper_size = paper_size
           @document_design = document_design
-          @editable = editable
+          @sized = sized
+          @inspector_editable = editable
+          @editable = editable && sized.nil?
           @tab = TABS.include?(tab) ? tab : "layout"
         end
 
@@ -55,6 +61,7 @@ module Design
             input(type: "hidden", name: "authenticity_token", value: csrf_token)
 
             div(class: "p-4 space-y-3") do
+              edit_at_default_note if @sized
               render RubyUI::Tabs.new(default: @tab) do
                 render RubyUI::TabsList.new(class: "w-full") do
                   render RubyUI::TabsTrigger.new(value: "layout") { I18n.t("design.properties_panel.layout") }
@@ -87,11 +94,17 @@ module Design
           end
         end
 
+        def edit_at_default_note
+          p(class: "text-xs text-slate-500", data: { edit_at_default: true }) do
+            I18n.t("design.sizes.edit_at_default", default_size: @sized.default_label)
+          end
+        end
+
         # --------------- Layout Tab ---------------
 
         def render_layout_tab
           div(class: "pt-2") do
-            render PageSection.new(document_design: @document_design, urls: page_urls, editable: @editable)
+            render PageSection.new(document_design: @document_design, urls: page_urls, editable: @inspector_editable, sized: @sized)
             group_box("basic", I18n.t("design.properties_panel.layout")) do
               rows do
                 number_field(I18n.t("design.properties_panel.heading_lines"), :heading_height_in_lines, unit: :lines)
@@ -236,6 +249,8 @@ module Design
             idx ? [ 0, idx ] : [ 1, s.name ]
           }
 
+          sized_names = @sized ? @sized.overridden_styles(@document_design.doc_type) : []
+
           div(class: "space-y-3 pt-4") do
             merged.each do |style|
               own = own_by_name[style.name]
@@ -243,13 +258,18 @@ module Design
               div(class: "flex items-center justify-between py-1.5 border-b", data: { style_row: style.name }) do
                 div do
                   span(class: "text-sm font-medium") { style.name }
-                  if changed
+                  if @sized
+                    if sized_names.include?(style.name)
+                      span(class: "ml-0.5 text-sm font-semibold text-amber-700", title: I18n.t("design.sizes.only", size: @sized.label),
+                           data: { size_marker: true }) { "+" }
+                    end
+                  elsif changed
                     span(class: "ml-0.5 text-sm font-semibold text-blue-600", title: I18n.t("design.style_panel.has_changes"),
                          data: { changed_marker: true }) { "+" }
                   end
                   span(class: "text-xs text-slate-500 ml-2") { style.korean_name } if style.korean_name.present?
                 end
-                if @editable
+                if @inspector_editable
                   a(href: typography_style_url(style.name), data: { turbo_frame: "properties_panel" },
                     class: "text-xs text-blue-600 hover:underline") { I18n.t("design.properties_panel.edit") }
                 end
@@ -265,7 +285,7 @@ module Design
         end
 
         def typography_style_url(name)
-          helpers.theme_paper_size_document_design_style_path(@theme, @paper_size, @document_design, name)
+          helpers.theme_paper_size_document_design_style_path(@theme, @paper_size, @document_design, name, size: @sized&.key)
         end
 
         def typography_new_style_url
@@ -488,7 +508,7 @@ module Design
         end
 
         def preview_url
-          helpers.preview_theme_paper_size_document_design_path(@theme, @paper_size, @document_design)
+          helpers.preview_theme_paper_size_document_design_path(@theme, @paper_size, @document_design, size: @sized&.key)
         end
 
         def csrf_token
@@ -496,7 +516,7 @@ module Design
         end
 
         def page_urls
-          { field: helpers.field_theme_paper_size_document_design_page_path(@theme, @paper_size, @document_design),
+          { field: helpers.field_theme_paper_size_document_design_page_path(@theme, @paper_size, @document_design, size: @sized&.key),
             preview: preview_url,
             paper_size: helpers.edit_theme_paper_size_path(@theme, @paper_size, return_to: @document_design.id) }
         end

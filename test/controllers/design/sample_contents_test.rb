@@ -99,4 +99,17 @@ class Design::SampleContentsTest < ActionDispatch::IntegrationTest
     get design.theme_paper_size_document_design_style_path(@theme, @ps, @dd, style.name)
     assert_select "a[href=?]", design.edit_theme_sample_content_path(@theme, "chapter", return_to: @dd.id)
   end
+
+  # Spec 2026-12-19 §6: the editor at a derived size links here with size=<key>; every way back keeps it.
+  test "a derived size the editor was showing is kept on the way back; one the theme doesn't offer is dropped" do
+    get design.edit_theme_sample_content_path(@theme, "chapter", return_to: @dd.id, size: "210x297")
+    assert_select "form[action=?] input[type=hidden][name=size][value='210x297']", design.theme_sample_content_path(@theme, "chapter")
+    assert_select "a[href=?]", design.edit_theme_paper_size_document_design_path(@theme, @ps, @dd, size: "210x297")
+    patch design.theme_sample_content_path(@theme, "chapter"), params: { content: "# [chapter] x\n\ny\n", return_to: @dd.id, size: "210x297" }
+    assert_redirected_to design.edit_theme_paper_size_document_design_path(@theme, @ps, @dd, size: "210x297")
+    [ "297x210", "152x225", { a: "1" } ].each do |size|
+      patch design.theme_sample_content_path(@theme, "chapter"), params: { content: "# [chapter] x\n\ny\n", return_to: @dd.id, size: size }
+      assert_redirected_to design.edit_theme_paper_size_document_design_path(@theme, @ps, @dd), size.inspect
+    end
+  end
 end

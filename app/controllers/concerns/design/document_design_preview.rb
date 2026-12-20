@@ -26,9 +26,9 @@ module Design
       if turbo_frame_request?
         render Design::Views::DocumentDesigns::PropertiesPanel.new(
           theme: @theme, paper_size: @paper_size, document_design: @document_design, editable: editable?,
-          tab: "typography")
+          tab: "typography", sized: @sized)
       else
-        redirect_to helpers.edit_theme_paper_size_document_design_path(@theme, @paper_size, @document_design)
+        redirect_to helpers.edit_theme_paper_size_document_design_path(@theme, @paper_size, @document_design, size: @sized&.key)
       end
     end
 

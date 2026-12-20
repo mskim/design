@@ -14,10 +14,13 @@ module Design
         TOGGLE = "rounded border border-slate-300 bg-white px-2 py-0.5 text-xs text-slate-600 " \
                  "aria-pressed:border-slate-900 aria-pressed:bg-slate-900 aria-pressed:text-white".freeze
 
-        def initialize(theme:, document_design:, preview_url:)
+        # size: the derived size in view (nil at the default size): the sample-content page
+        # returns to the editor at that size.
+        def initialize(theme:, document_design:, preview_url:, size: nil)
           @theme = theme
           @document_design = document_design
           @preview_url = preview_url
+          @size = size
         end
 
         def view_template
@@ -27,7 +30,7 @@ module Design
               h2(class: "text-sm font-medium text-slate-700") { I18n.t("design.editor.preview") }
               div(class: "flex items-center gap-2") do
                 guides_toggle
-                a(href: helpers.edit_theme_sample_content_path(@theme, @document_design.doc_type, return_to: @document_design.id),
+                a(href: helpers.edit_theme_sample_content_path(@theme, @document_design.doc_type, return_to: @document_design.id, size: @size),
                   class: "text-xs text-blue-600 hover:underline") { I18n.t("design.sample_contents.edit_link") }
               end
             end

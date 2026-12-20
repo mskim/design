@@ -4,13 +4,14 @@ module Design
       # Plain-textarea editor for one (locale, doc_type) sample file. Format is unchanged
       # from the bundled files; a short hint per type says what is expected.
       class Edit < Design::Views::Base
-        def initialize(theme:, doc_type:, content:, text:, error: nil, return_design: nil)
+        def initialize(theme:, doc_type:, content:, text:, error: nil, return_design: nil, return_size: nil)
           @theme = theme
           @doc_type = doc_type
           @content = content
           @text = text
           @error = error
           @return_design = return_design
+          @return_size = return_size
         end
 
         def view_template
@@ -19,7 +20,7 @@ module Design
             div(class: "mx-auto max-w-4xl px-6 py-10 flex flex-col gap-6") do
               render Design::Views::Breadcrumb.new(crumbs: [
                 [ @theme.name, helpers.theme_path(@theme) ],
-                [ doc_type_label(@doc_type), @return_design && helpers.edit_theme_paper_size_document_design_path(@theme, @return_design.paper_size, @return_design) ],
+                [ doc_type_label(@doc_type), @return_design && editor_url ],
                 [ I18n.t("design.sample_contents.title"), nil ]
               ])
               h1(class: "text-2xl font-semibold text-slate-900") { page_title }
@@ -51,6 +52,7 @@ module Design
             input(type: "hidden", name: "_method", value: "patch")
             input(type: "hidden", name: "authenticity_token", value: helpers.form_authenticity_token)
             input(type: "hidden", name: "return_to", value: @return_design.id) if @return_design
+            input(type: "hidden", name: "size", value: @return_size) if @return_design && @return_size
             textarea(name: "content", rows: 30, spellcheck: "false",
                      class: "w-full rounded border border-slate-300 p-3 font-mono text-sm leading-relaxed") { @text }
             div(class: "flex items-center gap-3") do
@@ -65,12 +67,15 @@ module Design
                data: { turbo_confirm: I18n.t("design.sample_contents.restore_confirm") }) do
             input(type: "hidden", name: "authenticity_token", value: helpers.form_authenticity_token)
             input(type: "hidden", name: "return_to", value: @return_design.id) if @return_design
+            input(type: "hidden", name: "size", value: @return_size) if @return_design && @return_size
             render RubyUI::Button.new(variant: :outline, type: :submit) { I18n.t("design.sample_contents.restore_default") }
           end
         end
 
-        def cancel_url
-          @return_design ? helpers.edit_theme_paper_size_document_design_path(@theme, @return_design.paper_size, @return_design) : helpers.theme_path(@theme)
+        def cancel_url = @return_design ? editor_url : helpers.theme_path(@theme)
+
+        def editor_url
+          helpers.edit_theme_paper_size_document_design_path(@theme, @return_design.paper_size, @return_design, size: @return_size)
         end
       end
     end

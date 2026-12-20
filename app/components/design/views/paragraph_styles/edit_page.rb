@@ -24,7 +24,7 @@ module Design
                 # Page 1 only: this page is about one style, not the whole document.
                 div(class: "flex-1 min-w-0 lg:sticky lg:top-6 lg:self-start") do
                   render Design::Views::DocumentDesigns::PreviewSection.new(
-                    theme: @theme, document_design: @document_design, preview_url: @urls[:preview])
+                    theme: @theme, document_design: @document_design, preview_url: @urls[:preview], size: @sized&.key)
                 end
                 div(class: "lg:w-[28rem] lg:shrink-0") do
                   render StylePanel.new(document_design: @document_design, style_name: @style_name, urls: @urls,
