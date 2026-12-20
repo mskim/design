@@ -110,6 +110,7 @@ ko:
       body_font: "본문 글꼴"
       body_font_size: "본문 글꼴 크기"
       heading_font: "제목 글꼴"
+      default_table_style: "기본 표 스타일"
       update_button: "테마 수정"
       create_button: "테마 만들기"
       created_notice: "테마가 생성되었습니다: %{name}"
@@ -547,6 +548,12 @@ ko:
       reset: "기본값으로 초기화"
       reset_confirm: "이 표 스타일을 기본값으로 초기화할까요?"
       card_subtitle: "테두리, 색상, 여백"
+      names:
+        grid: "격자"
+        zebra: "줄무늬"
+        striped: "가로줄"
+        minimal: "최소"
+        simple: "단순"
 
     shared:
       save: "저장"

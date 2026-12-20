@@ -27,7 +27,7 @@ module Design
       # cover panels, the document cover or a blank page.
       DOC_TYPES = (Design::DocumentDesign::BODY_FLOW_DOC_TYPES +
                    %w[poem title_page inside_cover part_cover thanks dedication toc copyright]).freeze
-      THEME_FIELDS = %w[name locale base_body_font base_body_font_size base_heading_font description].freeze
+      THEME_FIELDS = %w[name locale base_body_font base_body_font_size base_heading_font default_table_style description].freeze
       GENERATOR = "design #{Design::VERSION}".freeze
       INNER_PAGE = "inner_page.designcraft"
       BOOK_COVER = "book_cover.designcraft"

@@ -339,6 +339,25 @@ class Design::BookDesignFileTest < ActiveSupport::TestCase
     assert_equal [ 148.0, 210.0 ], size_of(copy), "the inner book is 152x225"
   end
 
+  test "the default table style loads from a v6 file's design.yml, the column default where it has none" do
+    source = Design::BookDesignFile.import(LEGACY)
+    source.update!(default_table_style: "striped")
+    copy = Design::BookDesignFile.import(write_v6("Striped", v6_design(source)), font_dir: false)
+    assert_equal "striped", copy.default_table_style
+
+    theme = v6_design(source).data["theme"].except("default_table_style")
+    copy = Design::BookDesignFile.import(write_v6("Striped", v6_design(source, theme: theme)), font_dir: false)
+    assert_equal "zebra", copy.reload.default_table_style
+  end
+
+  test "the default table style loads from a v5 manifest's rows" do
+    source = Design::BookDesignFile.import(LEGACY)
+    source.update!(default_table_style: "minimal")
+    rows = Design::BookDesignFile::Exporter.new(source).theme_attributes
+    copy = Design::BookDesignFile.import(write_file("Minimal", manifest: manifest.merge("theme" => rows)), font_dir: false)
+    assert_equal "minimal", copy.default_table_style
+  end
+
   test "an old SQLite file never overwrites a published design either, with the same error" do
     Design::BookDesignFile.import(LEGACY).update_columns(state: "published")
     error = assert_raises(Design::BookDesignFile::Error) { Design::BookDesignFile.import(LEGACY) }

@@ -110,6 +110,7 @@ en:
       body_font: "Body Font"
       body_font_size: "Body Font Size"
       heading_font: "Heading Font"
+      default_table_style: "Default Table Style"
       update_button: "Update Theme"
       create_button: "Create Theme"
       created_notice: "Theme created: %{name}"
@@ -547,6 +548,12 @@ en:
       reset: "Reset to defaults"
       reset_confirm: "Reset this table style to defaults?"
       card_subtitle: "Borders, colors, padding"
+      names:
+        grid: "Grid"
+        zebra: "Zebra"
+        striped: "Striped"
+        minimal: "Minimal"
+        simple: "Simple"
 
     shared:
       save: "Save"

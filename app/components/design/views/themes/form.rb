@@ -36,6 +36,7 @@ module Design
               font_select_field(I18n.t("design.themes.body_font"), :base_body_font)
               field(I18n.t("design.themes.body_font_size"), :base_body_font_size, type: :number, step: "0.1")
               font_select_field(I18n.t("design.themes.heading_font"), :base_heading_font)
+              table_style_select_field
             end
             div(class: "flex gap-3") do
               render RubyUI::Button.new(variant: :primary, type: :submit) do
@@ -86,6 +87,18 @@ module Design
             select(name: "theme[#{attr}]", class: "w-full rounded-md border border-input bg-background px-3 py-2 text-sm") do
               option(value: "", selected: current.empty?) { "— default —" }
               Design::Theme::AVAILABLE_FONTS.each { |f| option(value: f, selected: current == f) { f } }
+            end
+          end
+        end
+
+        # The table style a book's tables take unless the book or the table picks one.
+        def table_style_select_field
+          div do
+            label(class: "block text-sm font-medium mb-1") { I18n.t("design.themes.default_table_style") }
+            select(name: "theme[default_table_style]", class: "w-full rounded-md border border-input bg-background px-3 py-2 text-sm") do
+              Design::TableStyle::ALLOWED_NAMES.each do |name|
+                option(value: name, selected: @theme.default_table_style == name) { I18n.t("design.table_styles.names.#{name}", default: name) }
+              end
             end
           end
         end

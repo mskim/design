@@ -21,7 +21,7 @@ module Design
     # with PreviewService's cache_dir: (see Design::SizedView#preview_service: theme, locale,
     # size, doc type and the design.yml sha); without one the constructor refuses it.
     class Materializer
-      THEME_FIELDS = %w[base_body_font base_body_font_size base_heading_font].freeze
+      THEME_FIELDS = DesignWriter::THEME_FIELDS
       MARGINS = { "top" => :top_margin_mm, "bottom" => :bottom_margin_mm, "left" => :left_margin_mm,
                   "right" => :right_margin_mm, "binding" => :binding_margin_mm }.freeze
 
@@ -59,7 +59,7 @@ module Design
 
         @dropped.clear
 
-        theme = Design::Theme.new({ name: @name, locale: @locale }.merge(@resolved.theme.slice(*THEME_FIELDS)))
+        theme = Design::Theme.new({ name: @name, locale: @locale }.merge(@resolved.theme.slice(*THEME_FIELDS & Design::Theme.column_names)))
         @resolved.table_styles.each { |name, fields| theme.table_styles.build(name: name, **columns(fields, table_columns, "table_styles.#{name}")) }
         paper_size = theme.paper_sizes.build(paper_size_attributes)
         paper_size.theme = theme

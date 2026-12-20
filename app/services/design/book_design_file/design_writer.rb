@@ -13,7 +13,9 @@ module Design
       # The theme has no paper size, so no default size to write.
       class NoPaperSize < ArgumentError; end
 
-      THEME_FIELDS = %w[base_body_font base_body_font_size base_heading_font].freeze
+      # The theme's own fields under `theme:`: its base fonts (fonts takes the faces by position)
+      # and the table style a book's tables default to.
+      THEME_FIELDS = %w[base_body_font base_body_font_size base_heading_font default_table_style].freeze
       MARGINS = { "top" => "top_margin_mm", "bottom" => "bottom_margin_mm", "left" => "left_margin_mm",
                   "right" => "right_margin_mm", "binding" => "binding_margin_mm" }.freeze
       LAYOUT_SKIP = %w[id paper_size_id doc_type created_at updated_at].freeze

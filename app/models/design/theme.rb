@@ -37,6 +37,10 @@ module Design
 
     validates :kind, inclusion: { in: KINDS }
     validates :state, inclusion: { in: STATES }
+    # The table style a book's tables take unless the book or the table picks one (stage 2a
+    # Task 9b). Only where the host has the column (book_write migrates it after book_design).
+    validates :default_table_style, inclusion: { in: Design::TableStyle::ALLOWED_NAMES },
+                                    if: -> { has_attribute?(:default_table_style) }
     # Only when they change, so an unrelated save never fails on them (or loads designcraft_rb).
     validate :book_types_fit, if: :book_types_changed?
     validate :published_is_final, on: :update

@@ -40,4 +40,22 @@ class Design::ThemesFormTest < ActionDispatch::IntegrationTest
     assert_equal 11.5, theme.reload.base_body_font_size.to_f
     assert_equal "en", theme.locale
   end
+
+  test "the form offers the five table styles as the default, the theme's selected" do
+    theme = Design::Theme.create!(name: "T #{SecureRandom.hex(3)}", locale: "ko", user: users(:david), default_table_style: "grid")
+    get design.edit_theme_path(theme)
+    assert_select "select[name='theme[default_table_style]'] option", count: Design::TableStyle::ALLOWED_NAMES.size
+    assert_select "select[name='theme[default_table_style]'] option[selected][value='grid']"
+  end
+
+  test "update saves the default table style; an unknown one is refused" do
+    theme = Design::Theme.create!(name: "T #{SecureRandom.hex(3)}", locale: "ko", user: users(:david))
+    patch design.theme_path(theme), params: { theme: { default_table_style: "minimal" } }
+    assert_equal "minimal", theme.reload.default_table_style
+
+    patch design.theme_path(theme), params: { theme: { default_table_style: "plaid" } }
+    assert_redirected_to design.themes_path
+    assert flash[:alert].present?
+    assert_equal "minimal", theme.reload.default_table_style
+  end
 end

@@ -20,7 +20,7 @@ module Design
   class CuratedThemeImport
     SIZE = "152x225"
     SKIP = %w[id theme_id paper_size_id document_design_id styleable_type styleable_id created_at updated_at].freeze
-    THEME_FIELDS = %w[base_body_font base_body_font_size base_heading_font description].freeze
+    THEME_FIELDS = %w[base_body_font base_body_font_size base_heading_font default_table_style description].freeze
     BD = DesignCraftRb::BookDesign
 
     Report = Data.define(:replaced, :rules, :columns_not_imported, :rules_failure) do
@@ -148,8 +148,9 @@ module Design
 
     def rows(sql, *binds) = @db.execute(sql, binds)
 
-    # A NULL in the file keeps the theme's value (its description).
-    def theme_row = rows("SELECT * FROM themes LIMIT 1").first.slice(*THEME_FIELDS).compact
+    # A NULL in the file keeps the theme's value (its description; a default table style, which a
+    # file from before the column lacks).
+    def theme_row = rows("SELECT * FROM themes LIMIT 1").first.slice(*THEME_FIELDS & Design::Theme.column_names).compact
 
     def size_row(key)
       rows("SELECT * FROM paper_sizes ORDER BY id").find { BD::HouseRules.size_key(it["width_mm"], it["height_mm"]) == key } or

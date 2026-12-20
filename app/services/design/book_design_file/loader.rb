@@ -25,7 +25,7 @@ module Design
     # exactly ("클래식 2" is not "모던 2"). With create_only: true, such a theme is refused
     # (NameTaken) instead.
     class Loader
-      THEME_FIELDS = %w[base_body_font base_body_font_size base_heading_font description].freeze
+      THEME_FIELDS = %w[base_body_font base_body_font_size base_heading_font default_table_style description].freeze
       SKIPPED = RowWriter::SKIPPED
       # Roles a heading font is read from, first found. Not h1: the title is the heading
       # box's `title`, and h1 is no style (it only divides documents in an import).
@@ -122,8 +122,11 @@ module Design
       end
 
       def theme_row
-        if theme_attributes
-          theme_attributes.fetch("theme", {}).slice(*THEME_FIELDS).compact
+        if reader
+          # design.yml is the whole design: a theme field it leaves out is the column's default.
+          BookDesignFile.theme_fields(theme_attributes["theme"])
+        elsif theme_attributes
+          theme_attributes.fetch("theme", {}).slice(*THEME_FIELDS & Design::Theme.column_names).compact
         else
           body = derived_styles["body"] || {}
           heading = HEADING_ROLES.lazy.filter_map { derived_styles.dig(it, :font) }.first

@@ -229,6 +229,7 @@ ActiveRecord::Schema[8.1].define(version: 2) do
     t.json "check_result"
     t.datetime "checked_at"
     t.datetime "created_at", null: false
+    t.string "default_table_style", default: "zebra", null: false
     t.text "description"
     t.string "design_sha256"
     t.datetime "imported_at"

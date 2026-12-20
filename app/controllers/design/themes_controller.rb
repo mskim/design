@@ -70,7 +70,7 @@ module Design
 
     def theme_params
       permitted = params.require(:theme).permit(:name, :description, :locale, :base_body_font, :base_body_font_size,
-                                                :base_heading_font, book_types: [])
+                                                :base_heading_font, :default_table_style, book_types: [])
       permitted[:book_types] = permitted[:book_types].compact_blank if permitted.key?(:book_types)
       permitted
     end

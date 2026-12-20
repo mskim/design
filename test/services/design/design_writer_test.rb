@@ -21,7 +21,8 @@ class Design::DesignWriterTest < ActiveSupport::TestCase
     assert_equal "152x225", data["default_size"]
     assert_equal @ps.reload.body_line_count, data.dig("page", "body_line_count")
     assert_equal @ps.top_margin_mm.to_f, data.dig("page", "margins", "top")
-    assert_equal({ "base_body_font" => "Serif", "base_body_font_size" => 9.5, "base_heading_font" => "SerifBold" }, data["theme"])
+    assert_equal({ "base_body_font" => "Serif", "base_body_font_size" => 9.5, "base_heading_font" => "SerifBold",
+                   "default_table_style" => "zebra" }, data["theme"])
   end
 
   test "theme rows go to styles, doc-type rows to their doc type, sparse, empty rows kept" do

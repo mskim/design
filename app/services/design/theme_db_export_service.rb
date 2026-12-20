@@ -50,7 +50,9 @@ module Design
         CREATE TABLE themes (
           id INTEGER PRIMARY KEY, name TEXT NOT NULL, locale TEXT NOT NULL,
           base_body_font TEXT, base_body_font_size REAL, base_heading_font TEXT,
-          description TEXT, created_at DATETIME, updated_at DATETIME
+          description TEXT, created_at DATETIME, updated_at DATETIME,
+          -- default_table_style: the table style a book's tables take unless picked (stage 2a Task 9b).
+          default_table_style TEXT
         );
         CREATE TABLE paper_sizes (
           id INTEGER PRIMARY KEY, theme_id INTEGER NOT NULL REFERENCES themes(id),
@@ -133,10 +135,12 @@ module Design
 
     def insert_theme(db)
       db.execute(
-        "INSERT INTO themes VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        "INSERT INTO themes VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
         [ @theme.id, @theme.name, @theme.locale, @theme.base_body_font,
           f(@theme.base_body_font_size), @theme.base_heading_font, @theme.description,
-          @theme.created_at&.iso8601, @theme.updated_at&.iso8601 ]
+          @theme.created_at&.iso8601, @theme.updated_at&.iso8601,
+          # Read only where the host has the column (book_write migrates it after book_design).
+          (@theme.default_table_style if @theme.has_attribute?(:default_table_style)) ]
       )
     end
 

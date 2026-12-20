@@ -32,13 +32,14 @@ module Design
     def export(theme, to:, **options) = Exporter.new(theme, **options).export!(to)
 
     # Replaces `theme`'s rows (its paper size and document designs, base and table styles, base
-    # fonts) with `design`'s (a DesignCraftRb::BookDesign::DesignFile) at the design's default
-    # size, layered as written: nothing seeded, compacted or exported (the caller exports).
-    # book_write fills a book's working copy with the design its published file resolves to at
-    # the book's size (Resolved#design). The theme keeps its name, locale, owner, book and state;
-    # its kind is the design's, and it has no size_overrides (a size's design has none). A font
-    # the design leaves out is the column's default. A published theme is refused; a failed fill
-    # changes nothing, the theme object included.
+    # fonts and default table style) with `design`'s (a DesignCraftRb::BookDesign::DesignFile)
+    # at the design's default size, layered as written: nothing seeded, compacted or exported
+    # (the caller exports). book_write fills a book's working copy with the design its published
+    # file resolves to at the book's size (Resolved#design). The theme keeps its name, locale,
+    # owner, book and state; its kind is the design's, and it has no size_overrides (a size's
+    # design has none). A theme field (DesignWriter::THEME_FIELDS) the design leaves out is the
+    # column's default. A published theme is refused; a failed fill changes nothing, the theme
+    # object included.
     def fill!(theme, design)
       raise Error, "#{theme.name} (#{theme.locale}) is published; a published design never changes" if theme.published?
 
@@ -48,14 +49,20 @@ module Design
         theme.paper_sizes.destroy_all
         theme.base_paragraph_styles.destroy_all
         theme.table_styles.destroy_all
-        fonts = Design::Theme.column_defaults.slice(*DesignWriter::THEME_FIELDS).merge(attributes["theme"].to_h.compact)
-        theme.update!(fonts.merge("kind" => design.kind, "size_overrides" => {}))
+        theme.update!(theme_fields(attributes["theme"]).merge("kind" => design.kind, "size_overrides" => {}))
         RowWriter.new(theme, attributes, page_size_mm: reader.page_size_mm).write!
       end
       theme.reload
     rescue StandardError
       theme.reload
       raise
+    end
+
+    # design.yml's `theme:` fields over the columns' defaults, for the columns the host has (a
+    # host migrates a new field's column after the gem knows it).
+    def theme_fields(fields)
+      defaults = Design::Theme.column_defaults.slice(*DesignWriter::THEME_FIELDS)
+      defaults.merge(fields.to_h.compact.slice(*defaults.keys))
     end
 
     # A size within SIZE_TOLERANCE_MM of a PaperSize::STANDARD_SIZES entry takes its names.
