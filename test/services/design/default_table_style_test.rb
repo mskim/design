@@ -92,4 +92,54 @@ class Design::DefaultTableStyleTest < ActiveSupport::TestCase
   ensure
     File.delete(theme.db_path) if theme&.persisted? && File.exist?(theme.db_path)
   end
+  test "fill! refuses a design with an unknown default table style, naming it, and leaves the theme as it was" do
+    data = design_of(source).data
+    data["theme"] = data["theme"].merge("default_table_style" => "Plaid")
+    target = blank_theme
+    target.update!(default_table_style: "grid")
+    target.paper_sizes.create!(size_name: "A4", local_name: "A4", width_mm: 210, height_mm: 297)
+    before = [ target.paper_sizes.count, target.base_paragraph_styles.count, target.table_styles.count ]
+    error = assert_raises(Design::BookDesignFile::Error) { Design::BookDesignFile.fill!(target, BD::DesignFile.new(data)) }
+    assert_includes error.message, "Plaid"
+    Design::TableStyle::ALLOWED_NAMES.each { assert_includes error.message, it }
+    assert_equal before, [ target.paper_sizes.count, target.base_paragraph_styles.count, target.table_styles.count ]
+    assert_equal "grid", target.reload.default_table_style
+  end
+
+  test "a published design's default table style fills a book's copy" do
+    Design.config.published_dir = Dir.mktmpdir("published") # test_helper restores Design.config
+    source.update!(book_types: %w[novel], default_table_style: "grid")
+    source.update!(check_result: { "status" => "checked", "errors" => [], "design_sha256" => Design::ThemeCheck.design_sha256(source) })
+    yaml = nil
+    writer = lambda do |theme, dir, design, _published_at|
+      yaml = design.to_yaml
+      File.join(dir, "#{theme.file_basename}.book_design").tap { File.write(it, "zip") }
+    end
+    Design::ThemePublisher.new(source, writer: writer).publish!
+    assert source.reload.published?
+
+    target = blank_theme
+    Design::BookDesignFile.fill!(target, BD::DesignFile.parse(yaml))
+    assert_equal "grid", target.default_table_style
+  ensure
+    FileUtils.rm_rf(Design.published_dir)
+  end
+
+  test "a host without the column writes, fills and exports a design without it" do
+    theme = blank_theme
+    theme.paper_sizes.create!(size_name: "신국판", local_name: "신국판", width_mm: 152, height_mm: 225)
+    column = Design::Theme.method(:default_table_style_column?)
+    Design::Theme.define_singleton_method(:default_table_style_column?) { false }
+    design = design_of(source)
+    target = blank_theme
+    Design::BookDesignFile.fill!(target, design)
+    path = Design::ThemeDbExportService.new(target).export!
+    db = SQLite3::Database.new(path, results_as_hash: true)
+    assert_nil db.get_first_row("SELECT default_table_style FROM themes")["default_table_style"]
+    assert Design::BookDesignFile::DesignWriter.new(theme).design
+  ensure
+    Design::Theme.define_singleton_method(:default_table_style_column?, column) if column
+    db&.close
+    File.delete(path) if path && File.exist?(path)
+  end
 end

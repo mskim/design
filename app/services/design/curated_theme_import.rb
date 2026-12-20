@@ -150,7 +150,7 @@ module Design
 
     # A NULL in the file keeps the theme's value (its description; a default table style, which a
     # file from before the column lacks).
-    def theme_row = rows("SELECT * FROM themes LIMIT 1").first.slice(*THEME_FIELDS & Design::Theme.column_names).compact
+    def theme_row = rows("SELECT * FROM themes LIMIT 1").first.slice(*Design::Theme.stored_fields(THEME_FIELDS)).compact
 
     def size_row(key)
       rows("SELECT * FROM paper_sizes ORDER BY id").find { BD::HouseRules.size_key(it["width_mm"], it["height_mm"]) == key } or

@@ -45,11 +45,12 @@ module Design
 
       reader = DesignReader.new(design)
       attributes = reader.theme_attributes
+      fields = theme_fields(attributes["theme"])
       Design::Theme.transaction do
         theme.paper_sizes.destroy_all
         theme.base_paragraph_styles.destroy_all
         theme.table_styles.destroy_all
-        theme.update!(theme_fields(attributes["theme"]).merge("kind" => design.kind, "size_overrides" => {}))
+        theme.update!(fields.merge("kind" => design.kind, "size_overrides" => {}))
         RowWriter.new(theme, attributes, page_size_mm: reader.page_size_mm).write!
       end
       theme.reload
@@ -59,10 +60,19 @@ module Design
     end
 
     # design.yml's `theme:` fields over the columns' defaults, for the columns the host has (a
-    # host migrates a new field's column after the gem knows it).
+    # host migrates a new field's column after the gem knows it); checked (check_theme_fields!).
     def theme_fields(fields)
-      defaults = Design::Theme.column_defaults.slice(*DesignWriter::THEME_FIELDS)
-      defaults.merge(fields.to_h.compact.slice(*defaults.keys))
+      defaults = Design::Theme.column_defaults.slice(*Design::Theme.stored_fields(DesignWriter::THEME_FIELDS))
+      check_theme_fields!(defaults.merge(fields.to_h.compact.slice(*defaults.keys)))
+    end
+
+    # A file's theme fields, or Error where its default table style is none of the table styles:
+    # an uploaded file's bad value is the import's one error, not a RecordInvalid.
+    def check_theme_fields!(fields)
+      style = fields["default_table_style"]
+      return fields if style.nil? || Design::TableStyle::ALLOWED_NAMES.include?(style)
+
+      raise Error, "default_table_style #{style.inspect} is not a table style (#{Design::TableStyle::ALLOWED_NAMES.join(', ')})"
     end
 
     # A size within SIZE_TOLERANCE_MM of a PaperSize::STANDARD_SIZES entry takes its names.

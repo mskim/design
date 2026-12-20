@@ -59,7 +59,7 @@ module Design
 
         @dropped.clear
 
-        theme = Design::Theme.new({ name: @name, locale: @locale }.merge(@resolved.theme.slice(*THEME_FIELDS & Design::Theme.column_names)))
+        theme = Design::Theme.new({ name: @name, locale: @locale }.merge(@resolved.theme.slice(*Design::Theme.stored_fields(THEME_FIELDS))))
         @resolved.table_styles.each { |name, fields| theme.table_styles.build(name: name, **columns(fields, table_columns, "table_styles.#{name}")) }
         paper_size = theme.paper_sizes.build(paper_size_attributes)
         paper_size.theme = theme

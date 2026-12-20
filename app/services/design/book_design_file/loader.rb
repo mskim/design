@@ -15,7 +15,10 @@ module Design
     #
     # A v6 package's design.yml (DesignReader) gives the rows and the theme's kind, book types and
     # size overrides; its inner book is not read. The theme's columns are set once its size is
-    # the file's, so its book types are checked against that size (Theme#book_types_fit).
+    # the file's, so its book types are checked against that size (Theme#book_types_fit). A theme
+    # field (DesignWriter::THEME_FIELDS) the design.yml leaves out is the column's default, also
+    # when it re-imports over a theme that had another value (as BookDesignFile.fill! does). An
+    # unknown default table style, in either version, is a BookDesignFile::Error.
     #
     # Either way it ends as an import does: default table and cell styles seeded, doc-type
     # rows compacted, the theme's .db exported. A system theme of the same name (NFC) and
@@ -126,7 +129,7 @@ module Design
           # design.yml is the whole design: a theme field it leaves out is the column's default.
           BookDesignFile.theme_fields(theme_attributes["theme"])
         elsif theme_attributes
-          theme_attributes.fetch("theme", {}).slice(*THEME_FIELDS & Design::Theme.column_names).compact
+          BookDesignFile.check_theme_fields!(theme_attributes.fetch("theme", {}).slice(*Design::Theme.stored_fields(THEME_FIELDS)).compact)
         else
           body = derived_styles["body"] || {}
           heading = HEADING_ROLES.lazy.filter_map { derived_styles.dig(it, :font) }.first

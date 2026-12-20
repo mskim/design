@@ -350,6 +350,23 @@ class Design::BookDesignFileTest < ActiveSupport::TestCase
     assert_equal "zebra", copy.reload.default_table_style
   end
 
+  test "a file with an unknown default table style is a BookDesignFile::Error naming it" do
+    source = Design::BookDesignFile.import(LEGACY)
+    theme = v6_design(source).data["theme"].merge("default_table_style" => "Plaid")
+    error = assert_raises(Design::BookDesignFile::Error) do
+      Design::BookDesignFile.import(write_v6("Plaid", v6_design(source, theme: theme)), font_dir: false)
+    end
+    assert_includes error.message, "Plaid"
+    assert_not Design::Theme.exists?(name: "Plaid")
+
+    rows = Design::BookDesignFile::Exporter.new(source).theme_attributes
+    rows["theme"]["default_table_style"] = "Plaid"
+    error = assert_raises(Design::BookDesignFile::Error) do
+      Design::BookDesignFile.import(write_file("Plaid", manifest: manifest.merge("theme" => rows)), font_dir: false)
+    end
+    assert_includes error.message, "Plaid"
+  end
+
   test "the default table style loads from a v5 manifest's rows" do
     source = Design::BookDesignFile.import(LEGACY)
     source.update!(default_table_style: "minimal")

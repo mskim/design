@@ -40,7 +40,7 @@ module Design
     # The table style a book's tables take unless the book or the table picks one (stage 2a
     # Task 9b). Only where the host has the column (book_write migrates it after book_design).
     validates :default_table_style, inclusion: { in: Design::TableStyle::ALLOWED_NAMES },
-                                    if: -> { has_attribute?(:default_table_style) }
+                                    if: -> { self.class.default_table_style_column? }
     # Only when they change, so an unrelated save never fails on them (or loads designcraft_rb).
     validate :book_types_fit, if: :book_types_changed?
     validate :published_is_final, on: :update
@@ -171,6 +171,14 @@ module Design
 
     # The default theme: the system Classic in `locale`, else the Korean one.
     # Books have no language yet, so callers pass nothing and get Korean.
+    # Whether the host has the default_table_style column: book_write migrates it after
+    # book_design (stage 2a Part B). column_names is Active Record's memo, cleared by
+    # reset_column_information, so a column migrated at runtime is seen.
+    def self.default_table_style_column? = column_names.include?("default_table_style")
+
+    # Theme column names `fields`, less default_table_style where the host has no column for it.
+    def self.stored_fields(fields) = default_table_style_column? ? fields : fields - %w[default_table_style]
+
     def self.default_for(locale = "ko")
       classic_in(locale) || classic_in("ko")
     end

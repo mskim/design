@@ -139,8 +139,7 @@ module Design
         [ @theme.id, @theme.name, @theme.locale, @theme.base_body_font,
           f(@theme.base_body_font_size), @theme.base_heading_font, @theme.description,
           @theme.created_at&.iso8601, @theme.updated_at&.iso8601,
-          # Read only where the host has the column (book_write migrates it after book_design).
-          (@theme.default_table_style if @theme.has_attribute?(:default_table_style)) ]
+          (@theme.default_table_style if Design::Theme.default_table_style_column?) ]
       )
     end
 
