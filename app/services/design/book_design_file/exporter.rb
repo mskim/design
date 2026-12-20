@@ -188,6 +188,11 @@ module Design
         end
 
         def rows = DesignCraftRb::UnitRows.new.tap { populate_database(it) }
+
+        private
+
+        # A published file's samples (and Check's layout) draw no LOGO box: a book places its own logo.
+        def logo_placeholder? = false
       end
     end
   end

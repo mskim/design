@@ -314,7 +314,23 @@ module Design
         populate_sample_blocks(out)
       end
       populate_header_footer_slots(out)
+      populate_logo_spot(out)
     end
+
+    # The empty logo spot as the grey LOGO box (Design::LogoSpot): the inside cover's unit `logo`,
+    # the front page's and the spine's logo block. Previews only (logo_placeholder?).
+    def populate_logo_spot(out)
+      spot = logo_placeholder? && Design::LogoSpot.for(document_design) or return
+      if DocumentDesign::COVER_PANEL_TYPES.include?(document_design.doc_type)
+        spot.add_to_cover(out)
+      else
+        out.update_document(logo: spot.unit_logo)
+      end
+    end
+
+    # The studio's previews show where the book's logo goes; a published sample doesn't
+    # (BookDesignFile::Exporter::Sample).
+    def logo_placeholder? = true
 
     def populate_document(out)
       ps = paper_size
