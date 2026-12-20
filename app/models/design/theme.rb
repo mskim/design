@@ -169,8 +169,6 @@ module Design
       "#{slug}-#{id}-#{locale}"
     end
 
-    # The default theme: the system Classic in `locale`, else the Korean one.
-    # Books have no language yet, so callers pass nothing and get Korean.
     # Whether the host has the default_table_style column: book_write migrates it after
     # book_design (stage 2a Part B). column_names is Active Record's memo, cleared by
     # reset_column_information, so a column migrated at runtime is seen.
@@ -179,6 +177,8 @@ module Design
     # Theme column names `fields`, less default_table_style where the host has no column for it.
     def self.stored_fields(fields) = default_table_style_column? ? fields : fields - %w[default_table_style]
 
+    # The default theme: the system Classic in `locale`, else the Korean one.
+    # Books have no language yet, so callers pass nothing and get Korean.
     def self.default_for(locale = "ko")
       classic_in(locale) || classic_in("ko")
     end

@@ -58,4 +58,22 @@ class Design::ThemesFormTest < ActionDispatch::IntegrationTest
     assert flash[:alert].present?
     assert_equal "minimal", theme.reload.default_table_style
   end
+
+  test "a host without the default_table_style column gets the form without that field" do
+    theme = Design::Theme.create!(name: "T #{SecureRandom.hex(3)}", locale: "ko", user: users(:david))
+    Design::Theme.singleton_class.alias_method :__real_column?, :default_table_style_column?
+    Design::Theme.define_singleton_method(:default_table_style_column?) { false }
+    Design::Theme.alias_method :__real_dts, :default_table_style
+    Design::Theme.define_method(:default_table_style) { raise NoMethodError, "no such column" }
+    begin
+      get design.edit_theme_path(theme)
+    ensure
+      Design::Theme.alias_method :default_table_style, :__real_dts
+      Design::Theme.remove_method :__real_dts
+      Design::Theme.singleton_class.alias_method :default_table_style_column?, :__real_column?
+      Design::Theme.singleton_class.remove_method :__real_column?
+    end
+    assert_response :success
+    assert_select "select[name='theme[default_table_style]']", count: 0
+  end
 end

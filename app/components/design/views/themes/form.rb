@@ -36,7 +36,7 @@ module Design
               font_select_field(I18n.t("design.themes.body_font"), :base_body_font)
               field(I18n.t("design.themes.body_font_size"), :base_body_font_size, type: :number, step: "0.1")
               font_select_field(I18n.t("design.themes.heading_font"), :base_heading_font)
-              table_style_select_field
+              table_style_select_field if Design::Theme.default_table_style_column?
             end
             div(class: "flex gap-3") do
               render RubyUI::Button.new(variant: :primary, type: :submit) do
