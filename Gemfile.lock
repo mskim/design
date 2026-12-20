@@ -1,16 +1,16 @@
 GIT
   remote: https://github.com/mskim/designcraft_rb.git
-  revision: 3c6090c3d763a5bbc062d35b47c0c2dafa89a77d
+  revision: 294e3cfa5ce4610a92f106f7bf07a673f2069f13
   branch: main
   specs:
-    designcraft_rb (0.3.0)
+    designcraft_rb (0.3.1)
       commonmarker (~> 2.7)
 
 PATH
   remote: .
   specs:
     design (0.1.0)
-      designcraft_rb (>= 0.3)
+      designcraft_rb (>= 0.3.1)
       hexapdf
       phlex-rails
       rails (>= 8.1.2)
