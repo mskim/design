@@ -18,6 +18,7 @@ module Design
                 sidebar: theme_sidebar(@theme, @selected_paper_size, current: { kind: :theme }, size: @sized&.key)) do
             div(class: "mx-auto max-w-5xl px-6 py-10 flex flex-col gap-6") do
               header_section
+              derived_size_note(@sized) if @sized
               render Design::Views::Themes::PublishingPanel.new(theme: @theme)
               if @selected_paper_size
                 doc_grid
@@ -112,20 +113,21 @@ module Design
         SENECA_PREVIEW_WIDTH_MM = 10
 
         def doc_card(dd)
+          page = @sized ? @sized.paper_size : @selected_paper_size # a derived size's page is its own
           card_width =
             if dd.doc_type == "seneca" then SENECA_PREVIEW_WIDTH_MM
             elsif Design::DocumentDesign::WING_PANEL_TYPES.include?(dd.doc_type) then WING_PREVIEW_WIDTH_MM
-            else @selected_paper_size.width_mm
+            else page.width_mm
             end.to_i
-          page_h = @selected_paper_size.height_mm.to_i
-          page_w = @selected_paper_size.width_mm.to_i
+          page_h = page.height_mm.to_i
+          page_w = page.width_mm.to_i
           label = doc_type_label(dd.doc_type)
           div(class: "doc-card flex flex-col gap-1") do
             # Page-shaped row keeps every cover card the SAME height (the page height);
             # the thumbnail inside is the panel's true width (spine/wings narrower).
             div(class: "w-full flex justify-center", style: "aspect-ratio: #{page_w} / #{page_h};") do
               doc_thumbnail(dd, label, style: "aspect-ratio: #{card_width} / #{page_h};") do
-                design_preview_img(@theme, @selected_paper_size, dd, img_class: "w-full h-full object-contain") do
+                design_preview_img(@theme, @selected_paper_size, dd, img_class: "w-full h-full object-contain", sized: @sized) do
                   div(class: "flex h-full w-full items-center justify-center text-xs text-slate-400") do
                     I18n.t("design.themes.no_preview")
                   end
@@ -144,7 +146,7 @@ module Design
         # so a frame-scoped click would render "Content missing".
         def doc_thumbnail(dd, label, style:, &)
           if @theme.editable_by?(Design.current_user)
-            a(href: helpers.edit_theme_paper_size_document_design_path(@theme, @selected_paper_size, dd),
+            a(href: helpers.edit_theme_paper_size_document_design_path(@theme, @selected_paper_size, dd, size: @sized&.key),
               data: { turbo_frame: "_top" }, aria_label: label, style: style,
               class: "#{THUMBNAIL_CLASS} transition-colors hover:border-blue-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400", &)
           else

@@ -4,9 +4,12 @@ module Design
 
     include Design::DocumentDesignPreview
 
+    # POST renders unsaved tabs-form edits (a live copy). At a derived size the tabs form is
+    # read-only, so a POST there renders the size's saved state like a GET.
     def preview
-      dd = request.post? ? build_preview_design : @document_design
-      result = preview_service(dd, live: request.post?).generate
+      live = request.post? && @sized.nil?
+      dd = live ? build_preview_design : @document_design
+      result = preview_service(dd, live: live).generate
       component = preview_component(result, dd)
 
       if request.post?
@@ -18,11 +21,17 @@ module Design
 
     # print=1 comes from the studio frame's URLs (always print mode where the
     # binding applies); the theme page's cards and design_preview_img call this
-    # without it and stay normal.
+    # without it and stay normal. size=<key>: the derived size's render.
     def preview_jpg
       return send_live_jpg if params[:live].present?
 
-      result = Design::PreviewService.new(@document_design, paper_size: @paper_size, print_mode: params[:print] == "1").generate
+      print = params[:print] == "1"
+      service = if @sized
+        @sized.preview_service(@document_design.doc_type, print_mode: print)
+      else
+        Design::PreviewService.new(@document_design, paper_size: @paper_size, print_mode: print)
+      end
+      result = service.generate
       page = params.fetch(:page, 1).to_i
       path = preview_pages(result)[page - 1]&.dig(:jpg_path) if result[:success] && page >= 1
       if path && File.exist?(path)

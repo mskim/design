@@ -10,8 +10,11 @@ module Design
     # The service for this request's preview (dd may be the live-preview copy,
     # rendered with live: true so it never touches the saved design's cache).
     # The studio always previews as the printed book (print mode); the service
-    # drops it for doc types the binding doesn't apply to.
+    # drops it for doc types the binding doesn't apply to. At a derived size
+    # (Design::SizedRequest) it is the size's materialized design, cached by design.yml.
     def preview_service(dd = @document_design, live: false)
+      return @sized.preview_service(@document_design.doc_type, print_mode: true) if @sized
+
       Design::PreviewService.new(dd, paper_size: @paper_size, print_mode: true, live: live)
     end
 
@@ -50,7 +53,9 @@ module Design
     end
 
     # Preview (or PreviewError) component for a service result.
-    # dd may be an unsaved live-preview copy (same id); URLs always use @document_design.
+    # dd may be an unsaved live-preview copy (same id); URLs always use @document_design
+    # (with the derived size, when there is one). At a derived size the page and its guides
+    # are the size's materialized records.
     def preview_component(result, dd = @document_design)
       return Design::Views::DocumentDesigns::PreviewError.new(error: result[:error]) unless result[:success]
 
@@ -60,11 +65,12 @@ module Design
         # without, for the theme page's cards); the helper drops the nil param.
         { jpg_url: helpers.preview_jpg_theme_paper_size_document_design_path(
             @theme, @paper_size, @document_design, page: i + 1, t: stamp, print: ("1" if result[:print_mode]),
-            live: result[:live_token]),
+            live: result[:live_token], size: @sized&.key),
           overlay_data: pg[:overlay_data] }
       end
       Design::Views::DocumentDesigns::Preview.new(
-        document_design: dd, paper_size: @paper_size, pages: pages, mode: preview_mode,
+        document_design: @sized ? @sized.document_design(@document_design.doc_type) : dd,
+        paper_size: @sized ? @sized.paper_size : @paper_size, pages: pages, mode: preview_mode,
         page_width: result[:page_width], page_height: result[:page_height], style_urls: build_style_urls,
         print_mode: result[:print_mode] == true)
     end
@@ -76,10 +82,10 @@ module Design
     end
 
     # Preview-overlay zones → the style's full-page editor (name-keyed; every
-    # style the preview can show resolves through merged_paragraph_styles).
+    # style the preview can show resolves through merged_paragraph_styles), at the size in view.
     def build_style_urls
       @document_design.merged_paragraph_styles.map(&:name).index_with do |name|
-        helpers.theme_paper_size_document_design_style_path(@theme, @paper_size, @document_design, name)
+        helpers.theme_paper_size_document_design_style_path(@theme, @paper_size, @document_design, name, size: @sized&.key)
       end
     end
   end

@@ -34,16 +34,32 @@ module Design
       # generation fails or args are missing, yield the fallback block (e.g. a
       # placeholder). Generation shells out to PreviewService (matches book_design's
       # generate-on-render); the PreviewService fingerprint cache skips unchanged designs.
+      # sized: a derived size (Design::SizedView): its materialized design's preview, and the
+      # img asks preview_jpg for that size.
       # No `t:` cache-buster — stable JPG URL (browser caches; a fingerprint buster is a
       # deferred perf follow-up).
-      def design_preview_img(theme, paper_size, document_design, img_class:, &fallback)
-        ok = paper_size && document_design &&
-             Design::PreviewService.new(document_design, paper_size: paper_size).generate[:success]
+      def design_preview_img(theme, paper_size, document_design, img_class:, sized: nil, &fallback)
+        ok = paper_size && document_design && preview_for(document_design, paper_size, sized).generate[:success]
         if ok
-          img(src: helpers.preview_jpg_theme_paper_size_document_design_path(theme, paper_size, document_design),
+          img(src: helpers.preview_jpg_theme_paper_size_document_design_path(theme, paper_size, document_design, size: sized&.key),
               alt: document_design.doc_type, class: img_class)
         elsif fallback
           fallback.call
+        end
+      end
+
+      def preview_for(document_design, paper_size, sized)
+        return sized.preview_service(document_design.doc_type) if sized
+
+        Design::PreviewService.new(document_design, paper_size: paper_size)
+      end
+
+      # A page shown at a derived size (spec 2026-12-19 §6): what is set here for this size
+      # only, and what stays the default size's.
+      def derived_size_note(sized)
+        p(class: "rounded border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-700",
+          data: { derived_size_note: sized.key }) do
+          I18n.t("design.sizes.derived_note", size: sized.label, default_size: sized.default_label)
         end
       end
 

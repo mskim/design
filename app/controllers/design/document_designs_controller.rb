@@ -1,11 +1,15 @@
 module Design
   class DocumentDesignsController < Design::ApplicationController
     include Design::DocumentDesignEditing
+    include Design::SizedRequest
 
     before_action :set_theme
     before_action :set_paper_size
     before_action :set_document_design
+    before_action :set_size
     before_action :ensure_theme_editable, except: [ :preview_jpg ]
+    # The tabs form (layout, heading elements, header/footer) is the default size's (spec §6, 1c).
+    before_action :default_size_only, only: [ :update ]
 
     def edit
       @paragraph_styles = @document_design.paragraph_styles.order(:name)
