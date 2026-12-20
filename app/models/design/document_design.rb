@@ -116,6 +116,16 @@ module Design
       { pages: page_bg_pages || "opening", fit: page_bg_fit || "fill", opacity: page_bg_opacity || 100 }
     end
 
+    # The file of the picture `key` (heading_bg_image or page_bg_image) for the engine: nil when
+    # none is attached, or when it can't be read (Check reports that one). A materialized design
+    # answers from the image source (Materializer::Built).
+    def picture_path(key)
+      picture = public_send(key)
+      Design::BookDesignFile::Pictures.path(picture.blob) if picture.attached?
+    rescue DesignCraftRb::BookDesign::Images::UnknownFormat, ActiveStorage::FileNotFoundError
+      nil
+    end
+
     PHOTO_FITS = %w[cover contain].freeze
     # The front wing's grid is the flap panel's, fixed at 6 x 12 whatever the
     # page's shape (FrontWingRenderer::GRID_COLS / GRID_ROWS), because the flap

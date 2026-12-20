@@ -10,8 +10,11 @@ module Design
     #
     # Images (heading backgrounds, logos) are not written yet: later stages.
     class DesignWriter
+      # The draft can't be written as design.yml now: no paper size, or a picture that can't be
+      # named (Pictures::Unreadable). Check, Publish, SizedView and SizeOverrides rescue this.
+      class Unwritable < ArgumentError; end
       # The theme has no paper size, so no default size to write.
-      class NoPaperSize < ArgumentError; end
+      class NoPaperSize < Unwritable; end
 
       # The theme's own fields under `theme:`: its base fonts (fonts takes the faces by position)
       # and the table style a book's tables default to.
