@@ -89,6 +89,38 @@ class Design::DocumentDesignPagesSizedTest < ActionDispatch::IntegrationTest
     assert_equal({}, @theme.reload.size_overrides)
   end
 
+  test "margins leaving too little text block are a 422 with the default size's messages; nothing is written" do
+    stub_preview do
+      patch field_path, params: { field: "top_margin_mm", value: "270" }, headers: STREAM
+      assert_response :unprocessable_entity
+      assert_equal I18n.t("design.page_section.errors.too_short", min: Design::PaperSize::MIN_CONTENT_MM),
+                   stream_template("page-section-content").at_css("[data-field-error='top_margin_mm']").text
+      patch field_path, params: { values: { left_margin_mm: "95", right_margin_mm: "95" } }, headers: STREAM
+      assert_response :unprocessable_entity
+      assert_equal I18n.t("design.page_section.errors.too_narrow", min: Design::PaperSize::MIN_CONTENT_MM),
+                   stream_template("page-section-content").at_css("[data-field-error='left_margin_mm']").text
+    end
+    assert_equal({}, @theme.reload.size_overrides)
+  end
+
+  test "margins leaving a doc type's columns no width at the size are a 422 naming it" do
+    @chapter.update_columns(column_count: 2, gutter: 200)
+    stub_preview { patch field_path, params: { values: { left_margin_mm: "70", right_margin_mm: "70" } }, headers: STREAM }
+    assert_response :unprocessable_entity
+    assert_equal I18n.t("design.page_section.errors.columns_elsewhere", doc_types: I18n.t("design.doc_types.chapter")),
+                 stream_template("page-section-content").at_css("[data-field-error='left_margin_mm']").text
+    assert_equal({}, @theme.reload.size_overrides)
+  end
+
+  test "a line count not above the heading box is a 422; nothing is written" do
+    @chapter.update_column(:heading_height_in_lines, 12)
+    stub_preview { patch field_path, params: { field: "body_line_count", value: "10" }, headers: STREAM }
+    assert_response :unprocessable_entity
+    assert_equal I18n.t("design.page_section.errors.not_above_heading", lines: 12),
+                 stream_template("page-section-content").at_css("[data-field-error='body_line_count']").text
+    assert_equal({}, @theme.reload.size_overrides)
+  end
+
   test "columns and gutter are the default size's" do
     patch field_path, params: { field: "column_count", value: "2" }, headers: STREAM
     assert_response :forbidden

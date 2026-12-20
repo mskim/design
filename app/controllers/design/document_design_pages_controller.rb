@@ -51,7 +51,7 @@ module Design
     # body_line_count back to the paper size's (nil).
     def revert_field
       field = params[:field].to_s
-      return write_sized({ field => nil }) if @sized
+      return revert_sized(field) if @sized
 
       revert(field)
     end
@@ -119,10 +119,42 @@ module Design
     def update_sized(values)
       return head(:forbidden) unless (values.keys - REVERTIBLE_FIELDS).empty?
 
-      errors = values.to_h { |f, v| [ f, sized_error(f, v) ] }.compact
-      return render_sized_invalid(errors.transform_values { [ it ] }, values) if errors.any?
+      errors = values.to_h { |f, v| [ f, sized_error(f, v) ] }.compact.transform_values { [ it ] }
+      errors = sized_rule_errors(values) if errors.empty?
+      return render_sized_invalid(errors, values) if errors.any?
 
       write_sized(values.to_h { |f, v| [ f, sized_value(f, v) ] }, attempted: values)
+    end
+
+    # Back to the rule's value, through the same rules as a save (as revert does at the default size).
+    def revert_sized(field)
+      errors = sized_rule_errors(field => "")
+      return render_sized_invalid(errors, { field => @sized.base_page(field).to_s }) if errors.any?
+
+      write_sized({ field => nil })
+    end
+
+    # The default size's :page_section rules (PaperSize#page_section_margins: a text block of at
+    # least MIN_CONTENT_MM, columns elsewhere keeping a width; DocumentDesign#page_section_fields:
+    # a line count above the heading box), with their messages, on the size as it would be: a
+    # fresh materialized copy whose current values count as stored, so — as at the default size —
+    # only what an edit makes worse is refused. A blank is the rule's value. { field => [messages] }.
+    def sized_rule_errors(values)
+      would_be = values.to_h { |f, v| [ f, v.empty? ? @sized.base_page(f)&.to_s : v ] }.compact
+      view = @sized.reloaded
+      paper = view.paper_size
+      ([ paper ] + paper.document_designs.to_a).each(&:clear_changes_information)
+      page_rule_errors(paper, would_be.slice(*MARGIN_FIELDS))
+        .merge(page_rule_errors(view.document_design(@document_design.doc_type), would_be.slice("body_line_count")))
+    end
+
+    def page_rule_errors(record, values)
+      return {} if values.empty?
+
+      record.assign_attributes(values)
+      record.page_field = values.keys
+      record.validate(:page_section)
+      values.keys.index_with { record.errors[it] }.reject { |_, messages| messages.empty? }
     end
 
     def write_sized(values, attempted: values.transform_values(&:to_s))
