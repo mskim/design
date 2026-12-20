@@ -21,7 +21,7 @@ module Design
 
       # The design.yml the draft writes now, parsed back, and its SHA-256: Check validates and
       # hashes, and Publish publishes and stamps, these very bytes. Raises DesignFile::Invalid or
-      # DesignWriter::NoPaperSize.
+      # DesignWriter::Unwritable (no paper size, or a picture that can't be named).
       def written(theme)
         yaml = BookDesignFile::DesignWriter.new(theme).to_yaml
         [ BD::DesignFile.parse(yaml), BD::DesignFile.sha256(yaml) ]
@@ -37,7 +37,7 @@ module Design
       # The SHA-256 of the design.yml the draft writes now; nil when it can't be written.
       def design_sha256(theme)
         written(theme).last
-      rescue BD::DesignFile::Invalid, BookDesignFile::DesignWriter::NoPaperSize
+      rescue BD::DesignFile::Invalid, BookDesignFile::DesignWriter::Unwritable
         nil
       end
     end
@@ -78,7 +78,7 @@ module Design
     rescue BD::DesignFile::Invalid => e
       @errors.concat(e.problems)
       nil
-    rescue BookDesignFile::DesignWriter::NoPaperSize => e
+    rescue BookDesignFile::DesignWriter::Unwritable => e
       @errors << e.message
       nil
     end

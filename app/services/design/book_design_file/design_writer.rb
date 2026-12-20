@@ -8,7 +8,10 @@ module Design
     #
     #   Design::BookDesignFile::DesignWriter.new(theme).to_yaml
     #
-    # Images (heading backgrounds, logos) are not written yet: later stages.
+    # Pictures (a heading image, a page background) are written as their references,
+    # images/<sha256>.<ext>, after the layout's columns (spec 2026-12-21 §4.2); Exporter#publish!
+    # packs their bytes. Only the default size's rows are written, so a legacy theme's other size
+    # never contributes a picture. The logo is the book's, never the design's.
     class DesignWriter
       # The draft can't be written as design.yml now: no paper size, or a picture that can't be
       # named (Pictures::Unreadable). Check, Publish, SizedView and SizeOverrides rescue this.
@@ -37,6 +40,7 @@ module Design
       end
 
       def to_h
+        pictures # named first: a picture that can't be named stops the write (Pictures::Unreadable)
         {
           "kind" => @kind,
           "book_types" => @book_types,
@@ -57,7 +61,13 @@ module Design
 
       private
 
-      def designs = @designs ||= @paper_size.document_designs.order(:id).includes(:paragraph_styles, :heading_elements).to_a
+      def designs
+        @designs ||= @paper_size.document_designs.order(:id)
+                                .includes(:paragraph_styles, :heading_elements, heading_bg_image_attachment: :blob, page_bg_image_attachment: :blob).to_a
+      end
+
+      # Every attached picture's reference ({ dd => { key => ref } }).
+      def pictures = @pictures ||= Pictures.refs(designs)
 
       def page
         out = { "margins" => MARGINS.transform_values { @paper_size[it].to_f }, "body_line_count" => @paper_size.body_line_count }
@@ -78,14 +88,16 @@ module Design
         out
       end
 
+      # The columns that differ from their defaults, then the pictures' references (heading, page).
       def layout(dd)
         defaults = Design::DocumentDesign.column_defaults
-        (Design::DocumentDesign.column_names - LAYOUT_SKIP).each_with_object({}) do |column, out|
+        columns = (Design::DocumentDesign.column_names - LAYOUT_SKIP).each_with_object({}) do |column, out|
           value = dd[column]
           next if same?(value, defaults[column]) # a stored NULL whose column has a default is written as nil
 
           out[column] = plain_value(value)
         end
+        columns.merge(pictures.fetch(dd, {}))
       end
 
       def same?(value, default)

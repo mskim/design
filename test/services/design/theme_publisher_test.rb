@@ -4,6 +4,8 @@ require "designcraft_rb"
 # Spec 2026-12-19 §6 "Publish" and §10 "Publish": only after a clean check of the draft as it is
 # now; the file is written, the design_sha256 stamped, the draft locked.
 class Design::ThemePublisherTest < ActiveSupport::TestCase
+  include TestPictures
+
   LEGACY = Rails.root.join("test/fixtures/files/sample.book_design")
 
   # Stands in for Exporter#publish! (which needs designcraft-cli): a file in the given folder.
@@ -48,8 +50,7 @@ class Design::ThemePublisherTest < ActiveSupport::TestCase
 
   test "a draft that got an image after its clean check is refused, and stays a draft" do
     clean_check!
-    @theme.document_designs.find_by!(doc_type: "chapter").heading_bg_image.attach(
-      io: File.open(Rails.root.join("test/fixtures/files/white-rabbit.webp")), filename: "bg.webp", content_type: "image/webp")
+    attach_picture!(@theme.document_designs.find_by!(doc_type: "chapter"), :heading_bg_image, png_bytes(8, 6))
     error = assert_raises(Design::ThemePublisher::NotPublishable) { publisher.publish! }
     assert_equal I18n.t("design.publishing.refusal.images_not_yet", doc_type: "chapter"), error.message
     refute @theme.reload.published?

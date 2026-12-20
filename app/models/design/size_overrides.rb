@@ -147,7 +147,7 @@ module Design
       BD::Resolver.new(BD::DesignFile.new(data), size: @key).call
     rescue BD::DesignFile::Invalid => e
       raise Invalid, e.problems
-    rescue BD::Error, BookDesignFile::DesignWriter::NoPaperSize => e
+    rescue BD::Error, BookDesignFile::DesignWriter::Unwritable => e
       raise Invalid, [ e.message ]
     end
   end

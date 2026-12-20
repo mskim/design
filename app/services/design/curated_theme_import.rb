@@ -161,7 +161,7 @@ module Design
     def current_values
       ps = @theme.paper_sizes.detect { BD::HouseRules.size_key(it.width_mm, it.height_mm) == SIZE } or return
       design_values(BookDesignFile::DesignWriter.new(@theme, paper_size: ps).design, SIZE)
-    rescue BD::DesignFile::Invalid, BookDesignFile::DesignWriter::NoPaperSize
+    rescue BD::DesignFile::Invalid, BookDesignFile::DesignWriter::Unwritable
       nil
     end
 

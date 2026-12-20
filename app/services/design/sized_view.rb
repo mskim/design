@@ -124,7 +124,7 @@ module Design
       @written ||= ThemeCheck.written(@theme)
     rescue BD::DesignFile::Invalid => e
       raise Unavailable, e.problems.join("; ")
-    rescue BookDesignFile::DesignWriter::NoPaperSize => e
+    rescue BookDesignFile::DesignWriter::Unwritable => e
       raise Unavailable, e.message
     end
 

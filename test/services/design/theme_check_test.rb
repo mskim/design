@@ -4,6 +4,8 @@ require "designcraft_rb"
 # Spec 2026-12-19 §6 "Check": design.yml written and validated, every offered size resolved
 # and laid out (a stand-in layout here; ThemeCheck::Layout needs designcraft-cli).
 class Design::ThemeCheckTest < ActiveSupport::TestCase
+  include TestPictures
+
   LEGACY = Rails.root.join("test/fixtures/files/sample.book_design")
 
   # Every materialized design laid out as one clean page, unless `issues` names it ("size doc_type").
@@ -45,8 +47,7 @@ class Design::ThemeCheckTest < ActiveSupport::TestCase
   end
 
   def attach_image!(doc_type = "chapter")
-    dd = @theme.document_designs.find_by!(doc_type: doc_type)
-    dd.heading_bg_image.attach(io: File.open(Rails.root.join("test/fixtures/files/white-rabbit.webp")), filename: "bg.webp", content_type: "image/webp")
+    attach_picture!(@theme.document_designs.find_by!(doc_type: doc_type), :heading_bg_image, png_bytes(8, 6))
   end
 
   test "a design with an image is an error naming the doc type, until images can be published" do
