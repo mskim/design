@@ -84,11 +84,23 @@ class Design::PaperSizesTest < ActionDispatch::IntegrationTest
     assert_equal 0, Design::DocumentDesign.where(id: dd_ids).count, "dependent: :destroy should cascade"
   end
 
-  test "show links (in the sidebar rail) to edit the active paper size and copy the design for another" do
+  test "show links (in the sidebar rail) to edit the active paper size, and nowhere to copy it" do
     get design.theme_path(@theme, paper_size_id: @ps.id)
     assert_response :success
-    assert_select "aside a[href=?]", design.new_theme_size_copy_path(@theme)
     assert_select "aside a[href=?]", design.edit_theme_paper_size_path(@theme, @ps)
+    assert_select "a[href*='size_cop']", false
+  end
+
+  # A design has one paper size; its other sizes are derived (spec 2026-12-19 §6).
+  test "a theme with a size refuses another: new and create go back to the theme with a flash" do
+    get design.new_theme_paper_size_path(@theme)
+    assert_redirected_to design.theme_path(@theme)
+    assert_equal I18n.t("design.paper_sizes.one_size_only"), flash[:alert]
+
+    assert_no_difference -> { @theme.paper_sizes.count } do
+      post design.theme_paper_sizes_path(@theme), params: { paper_size: { size_name: "A4", width_mm: 210, height_mm: 297 } }
+    end
+    assert_redirected_to design.theme_path(@theme)
   end
 
   test "regenerate re-derives non-overridden defaults but preserves an overridden field" do

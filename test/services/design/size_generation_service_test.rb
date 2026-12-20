@@ -17,7 +17,8 @@ class Design::SizeGenerationServiceTest < ActiveSupport::TestCase
   end
 
   def base!(name, **attrs) = @theme.base_paragraph_styles.create!(name: name, **attrs)
-  def generate! = Design::SizeGenerationService.new(@theme).generate!
+  # SizedCopyService's rescale (generate! was this over every non-default size, removed in 1c).
+  def rescale! = Design::SizeGenerationService.new(@theme).rescale!(from: @default, to: @target)
   def set_fields(row) = FIELDS.select { |f| !row[f].nil? }.sort
 
   test "default size is the theme's first paper size" do
@@ -28,7 +29,7 @@ class Design::SizeGenerationServiceTest < ActiveSupport::TestCase
     assert_nil @default_ch.paragraph_styles.find_by(name: "body")
     @target.update_columns(body_line_count: 5)
 
-    generate!
+    rescale!
     @target.reload; @default.reload
 
     line_height = @default.content_height_pt / @default.body_line_count
@@ -42,7 +43,7 @@ class Design::SizeGenerationServiceTest < ActiveSupport::TestCase
     row.update_columns(font: "BaseFont") # equal to the theme base (legacy snapshot value)
     stale = @target_ch.paragraph_styles.create!(name: "body", font: "Stale", tracking: 3)
 
-    generate!
+    rescale!
     body = @target_ch.paragraph_styles.find_by!(name: "body")
 
     assert_equal stale.id, body.id
@@ -58,7 +59,7 @@ class Design::SizeGenerationServiceTest < ActiveSupport::TestCase
     default_title = @default_ch.paragraph_styles.find_by!(name: "title").font_size.to_f   # generator: 24 × 0.75
     assert_equal 18.0, default_title
 
-    generate!
+    rescale!
     title = @target_ch.paragraph_styles.find_by!(name: "title")
     assert_in_delta (default_title * @ratio_h).round(2), title.font_size.to_f, 0.001
     assert_equal %w[font_size], set_fields(title)
@@ -68,7 +69,7 @@ class Design::SizeGenerationServiceTest < ActiveSupport::TestCase
     base!("caption", font: "CapFont")   # nothing to scale, nothing overridden
     @target_ch.paragraph_styles.create!(name: "caption", font: "CapFont")
 
-    generate!
+    rescale!
     assert_nil @target_ch.paragraph_styles.find_by(name: "caption")
   end
 
@@ -81,7 +82,7 @@ class Design::SizeGenerationServiceTest < ActiveSupport::TestCase
     target_fw = @target.document_designs.create!(doc_type: "foreword")
     target_fw.paragraph_styles.create!(name: "body", font: "Stale", font_size: 99, text_color: "blue")
 
-    generate!
+    rescale!
     rows = target_fw.paragraph_styles.reload.index_by(&:name)
 
     assert_equal %w[body title], rows.keys.sort, "no rows for styles the default only inherits"
@@ -96,7 +97,7 @@ class Design::SizeGenerationServiceTest < ActiveSupport::TestCase
     fw = @default.document_designs.create!(doc_type: "foreword")
     fw.paragraph_styles.create!(name: "body", text_color: "green")
 
-    generate!
+    rescale!
     target_fw = @target.document_designs.find_by!(doc_type: "foreword")
     assert_equal %w[body], target_fw.paragraph_styles.pluck(:name)
     assert_equal %w[text_color], set_fields(target_fw.paragraph_styles.first)
@@ -104,13 +105,13 @@ class Design::SizeGenerationServiceTest < ActiveSupport::TestCase
 
   # SizedCopyService's path: the default size cloned into a design of its own,
   # resized, then rescaled from the source's size.
-  test "rescale! onto another theme's size gives what generate! gave the legacy size" do
+  test "rescale! onto another theme's size gives what it gave the legacy size" do
     @default_ch.paragraph_styles.create!(name: "body", text_color: "red", space_after: 10)
     fw = @default.document_designs.create!(doc_type: "foreword")
     fw.paragraph_styles.create!(name: "body", text_color: "green", space_before: 6)
     fw.paragraph_styles.create!(name: "title", font_size: 20)
 
-    generate!
+    rescale!
     expected = snapshot(@target)
 
     copy = Design::ThemeCloneService.new(@theme, paper_size: @default.local_name, name: "SG copy").clone

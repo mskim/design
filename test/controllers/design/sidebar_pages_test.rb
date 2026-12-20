@@ -62,17 +62,6 @@ class Design::SidebarPagesTest < ActionDispatch::IntegrationTest
     assert_select "aside option[data-url=?]", design.edit_theme_paper_size_path(@theme, @a4)
   end
 
-  # A theme with a size gets another by copying; the copy form has the rail.
-  test "the size copy page renders the rail at the default size with nothing highlighted" do
-    get design.new_theme_paper_size_path(@theme)
-    assert_redirected_to design.new_theme_size_copy_path(@theme)
-    get design.new_theme_size_copy_path(@theme)
-    assert_response :success
-    assert_select "aside select[data-sidebar='size']"
-    assert_select "aside select[data-sidebar='size'] option[selected]", text: @ps.display_name
-    assert_select "aside [aria-current='page']", false
-  end
-
   test "base paragraph style form highlights size settings and switches to the same-named style" do
     style    = @ps.paragraph_styles.create!(name: "h2")
     a4_style = @a4.paragraph_styles.create!(name: "h2")

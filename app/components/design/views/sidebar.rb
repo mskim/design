@@ -1,8 +1,7 @@
 module Design
   module Views
     # Left rail for every studio page inside a theme: theme + paper size selects on
-    # top, then (for editable themes) the size actions — new size, size settings,
-    # generate other sizes — then the book tree, as book_write's 디자인수정 tree: 책 전체
+    # top, then (for editable themes) the size settings link (or "new size" when the theme has none) — then the book tree, as book_write's 디자인수정 tree: 책 전체
     # (the theme overview for the size) alone on top, the structure's sections
     # (표지/머리/본문/꼬리, the studio's existing matter labels; cover first like
     # bookcheego's tree) each folding under a chevron, one leaf per doc_type design, and
@@ -90,13 +89,12 @@ module Design
         @size_url ? @size_url.call(ps) : helpers.theme_path(@theme, paper_size_id: ps.id)
       end
 
-      # One size per design: a theme without one gets "new size"; with one, its settings and
-      # "다른 판형으로 복사" (another size is another design).
+      # One size per design: a theme without one gets "new size"; with one, its settings (its
+      # other sizes are derived, spec 2026-12-19 §6: the size select above).
       def size_links
         ul(class: "flex flex-col gap-0.5 list-none p-0") do
           if @paper_size
             size_settings_link
-            li { a(href: helpers.new_theme_size_copy_path(@theme), class: LINK_CLASS) { I18n.t("design.size_copies.new_title") } }
           elsif @theme.paper_sizes.none?
             li { a(href: helpers.new_theme_paper_size_path(@theme), class: LINK_CLASS) { I18n.t("design.sidebar.new_size") } }
           end

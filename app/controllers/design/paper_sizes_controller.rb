@@ -2,9 +2,9 @@ module Design
   class PaperSizesController < Design::ApplicationController
     before_action :set_theme
     before_action :set_paper_size, only: [:edit, :update, :destroy, :regenerate]
-    # A design has one paper size: a theme with one gets another by copying
-    # (SizeCopiesController). A theme with none still adds its first here.
-    before_action :copy_for_another_size, only: [:new, :create]
+    # A design has one paper size; its other sizes are derived (the rail's size select, spec
+    # 2026-12-19 §6). A theme with none still adds its first here.
+    before_action :refuse_another_size, only: [:new, :create]
     before_action :ensure_theme_editable
 
     def new
@@ -62,8 +62,10 @@ module Design
 
     private
 
-    def copy_for_another_size
-      redirect_to design.new_theme_size_copy_path(@theme) if @theme.paper_sizes.exists?
+    def refuse_another_size
+      return unless @theme.paper_sizes.exists?
+
+      redirect_to design.theme_path(@theme), alert: I18n.t("design.paper_sizes.one_size_only")
     end
 
     def set_paper_size

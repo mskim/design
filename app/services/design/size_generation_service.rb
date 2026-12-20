@@ -1,6 +1,8 @@
 module Design
   class SizeGenerationService
-    # Auto-generate proportional styles for other paper sizes from the default (first) paper size.
+    # Rescale a size's styles from another size (SizedCopyService: a design copied for another
+    # size). Kept as a library until stage 2 removes it with SizedCopyService (book_write's
+    # tests and multi-size starters use them); the studio derives sizes through the resolver.
     #
     # Rules:
     # - Margins: proportional to paper dimensions
@@ -14,7 +16,6 @@ module Design
     #   base; other doc types copy only the default size's own non-nil fields.
     #
     # Usage:
-    #   Design::SizeGenerationService.new(theme).generate!
     #   Design::SizeGenerationService.new(copy).rescale!(from: source_size, to: copy_size)
 
     HEADING_STYLES = %w[title subtitle author publisher quote].freeze
@@ -25,19 +26,6 @@ module Design
 
     def initialize(theme)
       @theme = theme
-    end
-
-    def generate!
-      default_ps = @theme.default_paper_size
-      raise "No default paper size found" unless default_ps
-      raise "No chapter document design on default paper size" unless default_ps.document_designs.exists?(doc_type: "chapter")
-
-      @theme.paper_sizes.where.not(id: default_ps.id).each do |target_ps|
-        rescale!(from: default_ps, to: target_ps)
-      end
-
-      # Re-export the theme DB
-      ThemeDbExportService.new(@theme).export!
     end
 
     # Rescale `to` (its margins, body_line_count and its document designs'

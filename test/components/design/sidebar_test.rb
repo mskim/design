@@ -9,7 +9,6 @@ class Design::SidebarTest < ActiveSupport::TestCase
     def theme_path(theme, **q) = "/themes/#{theme.id}" + (q.empty? ? "" : "?paper_size_id=#{q[:paper_size_id]}")
     def new_theme_paper_size_path(theme) = "/themes/#{theme.id}/paper_sizes/new"
     def edit_theme_paper_size_path(theme, ps) = "/themes/#{theme.id}/paper_sizes/#{ps.id}/edit"
-    def new_theme_size_copy_path(theme) = "/themes/#{theme.id}/size_copies/new"
     def edit_theme_paper_size_document_design_path(theme, ps, dd) = "/themes/#{theme.id}/paper_sizes/#{ps.id}/document_designs/#{dd.id}/edit"
     def edit_theme_table_style_path(theme, ts) = "/themes/#{theme.id}/table_styles/#{ts.id}/edit"
     def form_authenticity_token = "tok"
@@ -199,11 +198,11 @@ class Design::SidebarTest < ActiveSupport::TestCase
 
   # --- size links + table styles ---
 
-  test "editable theme shows its size settings and the copy-for-another-size link, no new size" do
+  test "editable theme shows its size settings, no new size and no size copy" do
     doc = render_sidebar
     assert doc.at_css("a[href='/themes/#{@theme.id}/paper_sizes/#{@ps.id}/edit']"), "size settings link"
-    assert doc.at_css("a[href='/themes/#{@theme.id}/size_copies/new']"), "copy for another size link"
     assert_nil doc.at_css("a[href$='/paper_sizes/new']"), "a design has one size"
+    assert_nil doc.at_css("a[href*='size_cop']")
     assert_nil doc.at_css("form[action$='/generate_sizes']")
   end
 
@@ -218,7 +217,6 @@ class Design::SidebarTest < ActiveSupport::TestCase
     Design.config.authoring = false
     doc = render_sidebar(theme: system_theme, paper_size: ps)
     assert_nil doc.at_css("a[href$='/paper_sizes/new']")
-    assert_nil doc.at_css("a[href$='/size_copies/new']")
   end
 
   # Editor actions answer 403 on a read-only theme (ApplicationController#ensure_theme_editable),

@@ -1,6 +1,6 @@
 module Design
   class ThemesController < Design::ApplicationController
-    before_action :set_theme, only: [ :show, :edit, :update, :destroy, :clone, :generate_sizes ]
+    before_action :set_theme, only: [ :show, :edit, :update, :destroy, :clone ]
 
     def index
       @themes = Design::Theme.starter_themes.order(:name)
@@ -49,12 +49,6 @@ module Design
       new_theme = Design::ThemeCloneService.new(@theme, user: Design.current_user, name: params[:name]).clone
       Design::ThemeDbExportService.new(new_theme).export!
       redirect_to theme_path(new_theme), notice: t("design.themes.cloned_notice", name: new_theme.name)
-    end
-
-    # A design has one paper size: another size is a copy (SizeCopiesController).
-    # Kept for the links that still post here.
-    def generate_sizes
-      redirect_to new_theme_size_copy_path(@theme)
     end
 
     def destroy
