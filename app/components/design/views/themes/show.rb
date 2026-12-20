@@ -2,11 +2,12 @@ module Design
   module Views
     module Themes
       class Show < Design::Views::Base
-        def initialize(theme:, paper_sizes:, selected_paper_size:, document_designs:)
+        def initialize(theme:, paper_sizes:, selected_paper_size:, document_designs:, sized: nil)
           @theme = theme
           @paper_sizes = paper_sizes
           @selected_paper_size = selected_paper_size
           @document_designs = document_designs
+          @sized = sized
         end
 
         def view_template
@@ -14,8 +15,7 @@ module Design
           # "Generate PDFs") can scope themselves to the size currently in view.
           shell(title: @theme.name, action_slot: :theme_show,
                 action_context: { theme: @theme, paper_size: @selected_paper_size },
-                sidebar: theme_sidebar(@theme, @selected_paper_size, current: { kind: :theme },
-                                       size_url: ->(ps) { helpers.theme_path(@theme, paper_size_id: ps.id) })) do
+                sidebar: theme_sidebar(@theme, @selected_paper_size, current: { kind: :theme }, size: @sized&.key)) do
             div(class: "mx-auto max-w-5xl px-6 py-10 flex flex-col gap-6") do
               header_section
               render Design::Views::Themes::PublishingPanel.new(theme: @theme)

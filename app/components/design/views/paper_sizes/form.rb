@@ -29,12 +29,12 @@ module Design
 
         private
 
-        # Editing: highlight "size settings" and switch to the other size's edit page.
+        # Editing: highlight "size settings"; the size select goes to the overview at that size
+        # (sizes other than the default are derived: no settings page of their own).
         # New: no size yet — show the rail at the theme's default size, nothing highlighted.
         def sidebar
           if @paper_size.persisted?
-            theme_sidebar(@theme, @paper_size, current: { kind: :paper_size },
-                          size_url: ->(ps) { helpers.edit_theme_paper_size_path(@theme, ps) })
+            theme_sidebar(@theme, @paper_size, current: { kind: :paper_size })
           else
             theme_sidebar(@theme, @theme.default_paper_size)
           end

@@ -6,19 +6,22 @@ class Design::SidebarTest < ActiveSupport::TestCase
   include TypedTableStyles
 
   class FakeHelpers
-    def theme_path(theme, **q) = "/themes/#{theme.id}" + (q.empty? ? "" : "?paper_size_id=#{q[:paper_size_id]}")
+    def theme_path(theme, **q) = "/themes/#{theme.id}#{query(q)}"
     def new_theme_paper_size_path(theme) = "/themes/#{theme.id}/paper_sizes/new"
     def edit_theme_paper_size_path(theme, ps) = "/themes/#{theme.id}/paper_sizes/#{ps.id}/edit"
-    def edit_theme_paper_size_document_design_path(theme, ps, dd) = "/themes/#{theme.id}/paper_sizes/#{ps.id}/document_designs/#{dd.id}/edit"
+    def edit_theme_paper_size_document_design_path(theme, ps, dd, **q) = "/themes/#{theme.id}/paper_sizes/#{ps.id}/document_designs/#{dd.id}/edit#{query(q)}"
     def edit_theme_table_style_path(theme, ts) = "/themes/#{theme.id}/table_styles/#{ts.id}/edit"
     def form_authenticity_token = "tok"
+
+    private
+
+    def query(q) = (q = q.compact).empty? ? "" : "?#{q.to_query}"
   end
 
   setup do
     sign_in :david # Design.current_user → editable_by? true for a theme owned by david
     @theme = Design::Theme.create!(name: "Sb #{SecureRandom.hex(3)}", locale: "ko", user_id: users(:david).id)
     @ps    = @theme.paper_sizes.create!(size_name: "신국판", width_mm: 152, height_mm: 225)
-    @other = @theme.paper_sizes.create!(allow_another_size: true, size_name: "A4", width_mm: 210, height_mm: 297)
   end
 
   def render_sidebar(theme: @theme, paper_size: @ps, **opts)
@@ -44,23 +47,41 @@ class Design::SidebarTest < ActiveSupport::TestCase
     assert_equal "/themes/#{@theme.id}", selected["data-url"]
   end
 
-  test "renders one option per paper size with the current size selected" do
-    doc = render_sidebar
-    select = doc.at_css("select[data-sidebar='size']")
-    assert_equal 2, select.css("option").size
-    assert_equal @ps.display_name, select.at_css("option[selected]").text
+  SIZES = %w[152x225 128x188 148x210 176x248 188x257 210x297].freeze
+
+  test "the size select lists the offered sizes, the default first and marked, the current one selected" do
+    I18n.with_locale(:ko) do
+      select = render_sidebar.at_css("select[data-sidebar='size']")
+      assert_equal SIZES, select.css("option").map { it["value"] }
+      assert_equal "신국판 (152x225mm) · 기본", select.css("option").first.text
+      assert_equal "A4 (210x297mm)", select.css("option").last.text
+      assert_equal "152x225", select.at_css("option[selected]")["value"]
+      assert_equal "210x297", render_sidebar(size: "210x297").at_css("select[data-sidebar='size'] option[selected]")["value"]
+    end
   end
 
-  test "size options default to the theme overview for that size" do
-    doc = render_sidebar
-    option = doc.at_css("select[data-sidebar='size'] option:not([selected])")
-    assert_equal "/themes/#{@theme.id}?paper_size_id=#{@other.id}", option["data-url"]
+  test "size options default to the theme overview at that size; the default size has no size param" do
+    urls = render_sidebar.css("select[data-sidebar='size'] option").to_h { [ it["value"], it["data-url"] ] }
+    assert_equal "/themes/#{@theme.id}", urls["152x225"]
+    assert_equal "/themes/#{@theme.id}?size=210x297", urls["210x297"]
   end
 
-  test "size options use the size_url lambda when given" do
-    doc = render_sidebar(size_url: ->(ps) { "/custom/#{ps.id}" })
-    urls = doc.css("select[data-sidebar='size'] option").map { |o| o["data-url"] }
-    assert_equal [ "/custom/#{@ps.id}", "/custom/#{@other.id}" ], urls
+  test "size options use the size_url lambda when given, with nil for the default size" do
+    doc = render_sidebar(size_url: ->(key) { "/custom/#{key || 'default'}" })
+    assert_equal [ "/custom/default", "/custom/128x188" ], doc.css("select[data-sidebar='size'] option").map { it["data-url"] }.first(2)
+  end
+
+  test "a design that offers one size (a landscape page) has no size select" do
+    landscape = Design::Theme.create!(name: "Ls #{SecureRandom.hex(3)}", locale: "ko", user_id: users(:david).id)
+    ps = landscape.paper_sizes.create!(size_name: "297mmx210mm", width_mm: 297, height_mm: 210)
+    assert_nil render_sidebar(theme: landscape, paper_size: ps).at_css("select[data-sidebar='size']")
+  end
+
+  test "at a derived size, 책 전체 and the design links carry it" do
+    dd = @ps.document_designs.create!(doc_type: "chapter")
+    doc = render_sidebar(size: "210x297")
+    assert_equal "/themes/#{@theme.id}?paper_size_id=#{@ps.id}&size=210x297", doc.at_css("ul.studio-tree__book a.book-tree__link")["href"]
+    assert doc.at_css("a[href='/themes/#{@theme.id}/paper_sizes/#{@ps.id}/document_designs/#{dd.id}/edit?size=210x297']")
   end
 
   test "both selects are wired to the navigate-select controller" do
@@ -204,11 +225,6 @@ class Design::SidebarTest < ActiveSupport::TestCase
     assert_nil doc.at_css("a[href$='/paper_sizes/new']"), "a design has one size"
     assert_nil doc.at_css("a[href*='size_cop']")
     assert_nil doc.at_css("form[action$='/generate_sizes']")
-  end
-
-  test "a single-size theme has no size select" do
-    @other.destroy!
-    assert_nil render_sidebar.at_css("select[data-sidebar='size']")
   end
 
   test "read-only theme hides size links" do

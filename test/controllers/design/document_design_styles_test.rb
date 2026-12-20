@@ -74,7 +74,7 @@ class Design::DocumentDesignStylesTest < ActionDispatch::IntegrationTest
     assert_select "form[data-design--style-autosave-preview-mode-value='single']"
     assert_select "form[data-design--style-autosave-preview-url-value*='preview_mode=single']"
     assert_select "a[data-turbo-frame='_top'][href*='tab=typography']"
-    assert_select "aside option[data-url=?]", style_path(@forewords.last), { count: 1 }, "switching size opens this style there"
+    assert_select "aside option[data-url=?]", style_path(@fw, "zz_body", size: "210x297"), { count: 1 }, "switching size opens this style there"
   end
 
   test "GET shows a doc type's parent values, not the theme's (issue a)" do

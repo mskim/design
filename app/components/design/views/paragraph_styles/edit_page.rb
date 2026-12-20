@@ -37,17 +37,19 @@ module Design
 
         private
 
-        # The design highlighted; switching size opens this style on the same
-        # doc type there (or that size's overview when it has none).
+        # The design highlighted; switching size opens this style on the same doc type at that
+        # size (the default size's design with a size key), or the overview there when the
+        # theme's default size lacks this doc type (a legacy second size).
         def sidebar
           theme_sidebar(@theme, @paper_size, current: { kind: :document_design, id: @document_design.id },
-                        size_url: ->(ps) { size_url(ps) })
+                        size_url: ->(key) { size_url(key) })
         end
 
-        def size_url(ps)
-          other = ps.document_designs.find_by(doc_type: @document_design.doc_type)
-          other ? helpers.theme_paper_size_document_design_style_path(@theme, ps, other, @style_name)
-                : helpers.theme_path(@theme, paper_size_id: ps.id)
+        def size_url(key)
+          ps = @theme.default_paper_size
+          dd = ps == @paper_size ? @document_design : ps&.document_designs&.find_by(doc_type: @document_design.doc_type)
+          dd ? helpers.theme_paper_size_document_design_style_path(@theme, ps, dd, @style_name, size: key)
+             : helpers.theme_path(@theme, size: key)
         end
       end
     end

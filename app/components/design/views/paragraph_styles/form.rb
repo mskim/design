@@ -31,21 +31,14 @@ module Design
         private
 
         # Two callers, two rail contexts:
-        #   base/size-level (theme+size) → highlight size settings, same-named style switch
+        #   base/size-level (theme+size) → highlight size settings; the size select goes to the
+        #                                  overview at that size (these styles are the default size's)
         #   theme-level (theme only)     → rail at the default size, nothing highlighted
         def sidebar
           if @paper_size
-            theme_sidebar(@theme, @paper_size, current: { kind: :paper_size }, size_url: base_style_size_url)
+            theme_sidebar(@theme, @paper_size, current: { kind: :paper_size })
           else
             theme_sidebar(@theme, @theme.default_paper_size)
-          end
-        end
-
-        def base_style_size_url
-          lambda do |ps|
-            other = ps.paragraph_styles.find_by(name: @paragraph_style.name)
-            other ? helpers.edit_theme_paper_size_base_paragraph_style_path(@theme, ps, other)
-                  : helpers.edit_theme_paper_size_path(@theme, ps)
           end
         end
 

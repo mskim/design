@@ -62,27 +62,27 @@ module Design
       def shell(**opts, &block) = render(Design::Views::Shell.new(**opts), &block)
 
       # The studio's left rail (see Design::Views::Sidebar). Pass the result as
-      # shell(sidebar: ...). size_url builds the same-page-other-size URL.
-      def theme_sidebar(theme, paper_size, current: nil, size_url: nil)
-        Design::Views::Sidebar.new(theme:, paper_size:, current:, size_url:)
+      # shell(sidebar: ...). size_url builds the same page at another size; size is the derived
+      # size in view (nil at the default size).
+      def theme_sidebar(theme, paper_size, current: nil, size_url: nil, size: nil)
+        Design::Views::Sidebar.new(theme:, paper_size:, current:, size_url:, size:)
       end
 
-      # size_url for pages scoped to one document design: the same doc_type's editor
-      # on the other size when it exists, else that size's theme overview.
+      # size_url for pages scoped to one document design: the same doc type's editor at that
+      # size (on the theme's default size, whose design every size is), else the overview there.
       def design_size_url(theme, document_design)
-        lambda do |ps|
-          other = ps.document_designs.find_by(doc_type: document_design.doc_type)
-          other ? helpers.edit_theme_paper_size_document_design_path(theme, ps, other)
-                : helpers.theme_path(theme, paper_size_id: ps.id)
+        lambda do |key|
+          ps = theme.default_paper_size
+          dd = ps == document_design.paper_size ? document_design : ps&.document_designs&.find_by(doc_type: document_design.doc_type)
+          dd ? helpers.edit_theme_paper_size_document_design_path(theme, ps, dd, size: key) : helpers.theme_path(theme, size: key)
         end
       end
 
-      # Rail for pages scoped to one document design: that design highlighted, and
-      # size switching via design_size_url.
-      def design_sidebar(theme, paper_size, document_design)
-        theme_sidebar(theme, paper_size,
-                      current: { kind: :document_design, id: document_design.id },
-                      size_url: design_size_url(theme, document_design))
+      # Rail for pages scoped to one document design: that design highlighted, and size
+      # switching via design_size_url.
+      def design_sidebar(theme, paper_size, document_design, size: nil)
+        theme_sidebar(theme, paper_size, current: { kind: :document_design, id: document_design.id },
+                      size_url: design_size_url(theme, document_design), size: size)
       end
     end
   end

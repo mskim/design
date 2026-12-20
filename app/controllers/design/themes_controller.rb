@@ -1,6 +1,9 @@
 module Design
   class ThemesController < Design::ApplicationController
+    include Design::SizedRequest
+
     before_action :set_theme, only: [ :show, :edit, :update, :destroy, :clone ]
+    before_action :set_size, only: :show
 
     def index
       @themes = Design::Theme.starter_themes.order(:name)
@@ -10,10 +13,13 @@ module Design
     def show
       @paper_sizes = @theme.paper_sizes.order(:id)
       @selected_paper_size = @paper_sizes.find_by(id: params[:paper_size_id]) || @theme.default_paper_size || @paper_sizes.first
+      # A derived size is the default size's design at another size; a legacy second row has none.
+      return head(:not_found) if @sized && @selected_paper_size != @theme.default_paper_size
+
       @document_designs = @selected_paper_size ? @selected_paper_size.document_designs.to_a : []
       render Design::Views::Themes::Show.new(
         theme: @theme, paper_sizes: @paper_sizes,
-        selected_paper_size: @selected_paper_size, document_designs: @document_designs
+        selected_paper_size: @selected_paper_size, document_designs: @document_designs, sized: @sized
       )
     end
 

@@ -10,26 +10,28 @@ module Design
     # every editor action answers 403 there (ApplicationController#ensure_theme_editable).
     # Rendered into Shell's sidebar: slot via Base#theme_sidebar.
     #
-    # size_url: ->(paper_size) { url } — the URL of *this page kind* for another
-    # size, so changing the size select keeps the designer on the same page.
-    # Defaults to the theme overview for that size.
+    # size: the derived size in view (a size key, spec 2026-12-19 §6), nil at the default size.
+    # size_url: ->(key) { url } — the URL of *this page kind* at another size (key nil for the
+    # default size), so changing the size select keeps the designer on the same page.
+    # Defaults to the theme overview at that size.
     #
     # current: { kind:, id: } — which leaf to highlight: :theme (책 전체, the theme
     # overview), :paper_size (size settings), :document_design / :table_style with an id.
     # ids must be Integers (compared with == against record ids).
     class Sidebar < Design::Views::Base
-      def initialize(theme:, paper_size:, current: nil, size_url: nil)
+      def initialize(theme:, paper_size:, current: nil, size_url: nil, size: nil)
         @theme = theme
         @paper_size = paper_size
         @current = current
         @size_url = size_url
+        @size = size
       end
 
       def view_template
         nav(class: "flex flex-col gap-3 p-3 text-sm", aria_label: "Studio",
             data: { controller: "design--book-tree", "design--book-tree-open-value": open_matter_keys.join(",") }) do
           theme_select
-          size_select if @theme.paper_sizes.many? # a legacy theme until design:single_size runs
+          size_select if @paper_size && offered_sizes.many?
           size_links if editable?
           book_tree
         end
@@ -68,10 +70,18 @@ module Design
         end
       end
 
+      def offered_sizes = @offered_sizes ||= @theme.offered_size_keys
+
+      # The sizes the design offers (spec §3.2), its default first and marked. A derived size has
+      # no rows: an option opens this page at that size (the default size without a size param).
       def size_select
+        default = @theme.size_key
+        current = @size || default
         labelled_select("size", I18n.t("design.sidebar.size")) do
-          @theme.paper_sizes.order(:id).each do |ps|
-            option(value: ps.id, selected: ps.id == @paper_size&.id, data: { url: url_for_size(ps) }) { ps.display_name }
+          offered_sizes.each do |key|
+            text = Design::PaperSize.key_option_label(key)
+            text = I18n.t("design.sizes.default_option", size: text) if key == default
+            option(value: key, selected: key == current, data: { url: url_for_size(key == default ? nil : key) }) { text }
           end
         end
       end
@@ -85,8 +95,8 @@ module Design
         end
       end
 
-      def url_for_size(ps)
-        @size_url ? @size_url.call(ps) : helpers.theme_path(@theme, paper_size_id: ps.id)
+      def url_for_size(key)
+        @size_url ? @size_url.call(key) : helpers.theme_path(@theme, size: key)
       end
 
       # One size per design: a theme without one gets "new size"; with one, its settings (its
@@ -128,7 +138,7 @@ module Design
         ul(class: "book-tree__items studio-tree__book") do
           li(class: "book-tree__item") do
             div(class: "book-tree__row") do
-              tree_link(I18n.t("design.sidebar.whole_book"), helpers.theme_path(@theme, paper_size_id: @paper_size.id),
+              tree_link(I18n.t("design.sidebar.whole_book"), helpers.theme_path(@theme, paper_size_id: @paper_size.id, size: @size),
                         current: current?(:theme))
             end
           end
@@ -206,7 +216,7 @@ module Design
       end
 
       def design_href(dd)
-        helpers.edit_theme_paper_size_document_design_path(@theme, @paper_size, dd)
+        helpers.edit_theme_paper_size_document_design_path(@theme, @paper_size, dd, size: @size)
       end
 
       # id omitted: true for any record of that kind (used by kind-level links such as size settings)
