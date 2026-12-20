@@ -57,9 +57,38 @@ class Design::BookDesignFileFillTest < ActiveSupport::TestCase
 
   test "the theme keeps its name, locale and owner, and takes the design's kind and no size overrides" do
     target = blank_theme
-    target.update_columns(size_overrides: { "210x297" => { "page" => { "body_line_count" => 38 } } })
+    target.update_columns(kind: "template", size_overrides: { "210x297" => { "page" => { "body_line_count" => 38 } } })
     name = target.name
     Design::BookDesignFile.fill!(target, design_of(source))
     assert_equal [ name, "ko", nil, "rules", {} ], [ target.name, target.locale, target.user_id, target.kind, target.size_overrides ]
+  end
+
+  test "a design without theme fonts fills the column defaults" do
+    data = design_of(source).data.except("theme")
+    target = blank_theme
+    target.update!(base_body_font: "Other", base_body_font_size: 12, base_heading_font: "OtherBold")
+    Design::BookDesignFile.fill!(target, BD::DesignFile.new(data))
+    fields = Design::BookDesignFile::DesignWriter::THEME_FIELDS
+    assert_equal Design::Theme.column_defaults.slice(*fields), target.attributes.slice(*fields)
+  end
+
+  test "a published theme is refused" do
+    target = blank_theme
+    target.update_columns(state: "published")
+    err = assert_raises(Design::BookDesignFile::Error) { Design::BookDesignFile.fill!(target, design_of(source)) }
+    assert_match(/published/, err.message)
+  end
+
+  test "a failed fill leaves the theme's rows and the object as they were" do
+    data = design_of(source).data
+    data["doc_types"]["chapter"]["heading_elements"] = [ { "element_type" => "title" } ] # no style_name
+    target = blank_theme
+    target.paper_sizes.create!(size_name: "A4", local_name: "A4", width_mm: 210, height_mm: 297)
+    target.update_columns(kind: "template")
+    before = [ target.paper_sizes.count, target.base_paragraph_styles.count, target.table_styles.count ]
+    assert_raises(ActiveRecord::RecordInvalid) { Design::BookDesignFile.fill!(target, BD::DesignFile.new(data)) }
+    assert_equal before, [ target.paper_sizes.count, target.base_paragraph_styles.count, target.table_styles.count ]
+    assert_not target.changed?
+    assert_equal "template", target.kind
   end
 end

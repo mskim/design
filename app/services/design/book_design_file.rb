@@ -3,7 +3,8 @@ module Design
   # format — the zip, its manifest, the name and language from the file name, the checks, the old
   # SQLite files told apart — is designcraft_rb's DesignCraftRb::BookDesign (Package, Name).
   # Here: a package read into a single-size theme (Loader) and a theme's size written as one
-  # (Exporter).
+  # (Exporter), and a design file's rows filled onto an existing theme (fill!: a book's
+  # working copy).
   #
   #   theme = Design::BookDesignFile.import("클래식.book_design")       # either format
   #   Design::BookDesignFile.export(theme, to: dir)                      # => ".../클래식.book_design"
@@ -35,19 +36,26 @@ module Design
     # size, layered as written: nothing seeded, compacted or exported (the caller exports).
     # book_write fills a book's working copy with the design its published file resolves to at
     # the book's size (Resolved#design). The theme keeps its name, locale, owner, book and state;
-    # its kind is the design's, and it has no size_overrides (a size's design has none).
+    # its kind is the design's, and it has no size_overrides (a size's design has none). A font
+    # the design leaves out is the column's default. A published theme is refused; a failed fill
+    # changes nothing, the theme object included.
     def fill!(theme, design)
+      raise Error, "#{theme.name} (#{theme.locale}) is published; a published design never changes" if theme.published?
+
       reader = DesignReader.new(design)
       attributes = reader.theme_attributes
       Design::Theme.transaction do
         theme.paper_sizes.destroy_all
         theme.base_paragraph_styles.destroy_all
         theme.table_styles.destroy_all
-        fonts = DesignWriter::THEME_FIELDS.to_h { [ it, attributes["theme"][it] ] }
+        fonts = Design::Theme.column_defaults.slice(*DesignWriter::THEME_FIELDS).merge(attributes["theme"].to_h.compact)
         theme.update!(fonts.merge("kind" => design.kind, "size_overrides" => {}))
         RowWriter.new(theme, attributes, page_size_mm: reader.page_size_mm).write!
       end
       theme.reload
+    rescue StandardError
+      theme.reload
+      raise
     end
 
     # A size within SIZE_TOLERANCE_MM of a PaperSize::STANDARD_SIZES entry takes its names.
