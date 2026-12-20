@@ -20,6 +20,10 @@ module Design
     class Unavailable < StandardError; end
 
     # nil for no size or the default size's key (the default size, as before); else the view.
+    # A row's doc type as the design file names it: book_write's legacy `forward` is `foreword`
+    # (DesignFile normalizes it, and keeps `foreword` when a theme has both).
+    def self.doc_type(doc_type) = BD::DesignFile::DOC_TYPE_ALIASES.fetch(doc_type.to_s, doc_type.to_s)
+
     def self.for(theme, key)
       key = key.to_s.strip
       return nil if key.empty?
@@ -58,6 +62,7 @@ module Design
     # theme, chapter, own): what a field shows when the size doesn't set it on doc_type, and what
     # an edit is compared with.
     def style_base(doc_type)
+      doc_type = self.class.doc_type(doc_type)
       (@style_bases ||= {})[doc_type] ||= resolve do
         without { |o| o.dig("doc_types", doc_type)&.delete("styles") }
       end
@@ -73,7 +78,7 @@ module Design
 
     def paper_size = materializer.paper_size
 
-    def document_design(doc_type) = materializer.document_design(doc_type)
+    def document_design(doc_type) = materializer.document_design(self.class.doc_type(doc_type))
 
     # The style panel's state for `name` on `doc_type` at this size, shaped as
     # DocumentDesign#style_state: own is an unsaved row holding the fields this size sets (nil
@@ -82,18 +87,24 @@ module Design
     def style_state(doc_type, name)
       fields = style_override(doc_type, name)
       own = (Design::ParagraphStyle.new(styleable_type: "Design::DocumentDesign", name: name, **fields.symbolize_keys) if fields.any?)
-      parent = style_base(doc_type).styles(doc_type)[name] || {}
+      parent = base_style(doc_type, name)
       { own: own, parent_values: Design::ParagraphStyle::STYLE_FIELDS.index_with { parent[it] },
         changed_fields: Design::ParagraphStyle::STYLE_FIELDS & fields.keys, user_fields: [], has_parent: true }
     end
 
+    # doc_type's style `name` as this size's other layers give it ({} when none): style_base's.
+    def base_style(doc_type, name)
+      doc_type = self.class.doc_type(doc_type)
+      style_base(doc_type).styles(doc_type)[name] || {}
+    end
+
     # The fields this size sets on doc_type's style `name` ({} when none).
     def style_override(doc_type, name)
-      (override.dig("doc_types", doc_type, "styles", name) || {}).slice(*Design::ParagraphStyle::STYLE_FIELDS)
+      (override.dig("doc_types", self.class.doc_type(doc_type), "styles", name) || {}).slice(*Design::ParagraphStyle::STYLE_FIELDS)
     end
 
     # The style names this size sets anything on, for doc_type.
-    def overridden_styles(doc_type) = (override.dig("doc_types", doc_type, "styles") || {}).keys
+    def overridden_styles(doc_type) = (override.dig("doc_types", self.class.doc_type(doc_type), "styles") || {}).keys
 
     # A Page section column (*_margin_mm, body_line_count): what this size sets (nil when
     # nothing), and what the rules alone give.
@@ -102,6 +113,7 @@ module Design
     def base_page(column) = page_value(page_base.page, column)
 
     def preview_service(doc_type, print_mode: false)
+      doc_type = self.class.doc_type(doc_type)
       Design::PreviewService.new(document_design(doc_type), paper_size: paper_size, print_mode: print_mode,
                                  cache_dir: File.join("derived", @theme.id.to_s, @theme.locale.to_s, @key, doc_type, sha[0, 12]))
     end

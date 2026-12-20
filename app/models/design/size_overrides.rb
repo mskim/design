@@ -42,10 +42,11 @@ module Design
     end
 
     # { field => value } on doc_type's style `name`; a nil or blank value clears that field.
+    # A legacy `forward` is written as the design file names it, `foreword`.
     def set_style!(doc_type, name, values)
       values = values.to_h { |field, value| [ field.to_s, style_value(field.to_s, value) ] }
       write do |override|
-        row = dig!(override, "doc_types", doc_type, "styles", name)
+        row = dig!(override, "doc_types", Design::SizedView.doc_type(doc_type), "styles", name)
         values.each { |field, value| put(row, field, value) }
       end
     end

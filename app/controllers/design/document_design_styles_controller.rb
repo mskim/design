@@ -221,7 +221,7 @@ module Design
     # the size's rules already give clears the key, as a doc type's value equal to its parent
     # inherits. Problems the design file finds are a 422 under the field (or its 🔗 group).
     def write_size_override(values)
-      rule = @sized.style_base(@document_design.doc_type).styles(@document_design.doc_type)[style_name] || {}
+      rule = @sized.base_style(@document_design.doc_type, style_name)
       written = values.to_h { |f, v| [ f, sized_value(f, v, rule[f]) ] }
       Design::SizeOverrides.new(@theme, @sized.key).set_style!(@document_design.doc_type, style_name, written)
       @sized = @sized.reloaded
