@@ -25,6 +25,14 @@ class Design::PaperSizesTest < ActionDispatch::IntegrationTest
     assert_select "input[name=?]", "paper_size[left_margin_mm]"
   end
 
+  test "destroy refuses a theme's only size" do
+    assert_no_difference -> { @theme.paper_sizes.count } do
+      delete design.theme_paper_size_path(@theme, @ps)
+    end
+    assert_redirected_to design.edit_theme_paper_size_path(@theme, @ps)
+    assert_equal I18n.t("design.paper_sizes.only_size"), flash[:alert]
+  end
+
   test "update persists and redirects" do
     patch design.theme_paper_size_path(@theme, @ps), params: { paper_size: { left_margin_mm: 30 } }
     assert_response :redirect

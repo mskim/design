@@ -446,7 +446,7 @@ en:
       updated_notice: "Paper size updated."
       deleted_notice: "Paper size deleted."
       one_size_only: "A design has one paper size. Its other sizes are derived by the size rules: pick one in the size select on the left."
-      only_size: "A design keeps its one paper size. To use another size, copy the design for it."
+      only_size: "A design keeps its one paper size. Its other sizes are derived by the size rules: pick one in the size select on the left."
 
     document_designs:
       switch_doc_type: "Switch document type"

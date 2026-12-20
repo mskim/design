@@ -23,6 +23,15 @@ class Design::SizeOverridesTest < ActiveSupport::TestCase
                    { "font_size" => 40.0, "text_align" => "left", "dropcap" => { "lines" => 3 } } } } } } }, stored)
   end
 
+  test "the default size's own key is refused" do
+    assert_raises(ArgumentError) { Design::SizeOverrides.new(@theme, "152x225") }
+  end
+
+  test "a decimal style field that is not a number is invalid" do
+    assert_raises(Design::SizeOverrides::Invalid) { at.set_style!("chapter", "title", "font_size" => "abc") }
+    assert_empty stored.to_h
+  end
+
   test "the key is canonical" do
     assert_equal A4, at("210.0x297").key
   end

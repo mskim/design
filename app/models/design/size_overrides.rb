@@ -36,6 +36,8 @@ module Design
     def initialize(theme, key)
       @theme = theme
       @key = BD::HouseRules.size_key(*BD::HouseRules.dimensions(key))
+      # The resolver applies size_overrides[default] at the default size too, bypassing the rows.
+      raise ArgumentError, "#{@key} is the default size; edit its rows" if @key == theme.size_key
     end
 
     # { field => value } on doc_type's style `name`; a nil or blank value clears that field.
@@ -64,7 +66,9 @@ module Design
     private
 
     # Read, change and store under the theme's row lock (with_lock reloads the theme first), so
-    # two saves at once can't drop each other's key.
+    # two saves at once can't drop each other's key. lock! reloads the theme (drops cached
+    # associations, raises if the passed theme has unsaved changes); under SQLite it is a
+    # database-wide write lock.
     def write
       @theme.with_lock do
         raise Invalid, [ I18n.t("design.publishing.final") ] if @theme.published?
@@ -107,7 +111,12 @@ module Design
       value = value.strip if value.is_a?(String)
       return nil if value.nil? || value == ""
 
-      cast = Design::ParagraphStyle.type_for_attribute(field).cast(value)
+      type = Design::ParagraphStyle.type_for_attribute(field)
+      if type.type == :decimal && !value.is_a?(Numeric) && !value.to_s.match?(Design::ParagraphStyle::DECIMAL)
+        raise Invalid, [ "#{field}: #{value.to_s.inspect} is not a number" ]
+      end
+
+      cast = type.cast(value)
       cast.is_a?(BigDecimal) ? cast.to_f : cast
     end
 

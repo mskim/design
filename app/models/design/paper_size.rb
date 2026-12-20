@@ -45,7 +45,8 @@ module Design
     # Only a Page section save asks for this (save(context: :page_section)).
     validate :page_section_margins, on: :page_section
 
-    # A design has one size; another size is another design (SizedCopyService).
+    # A design has one size; derived sizes come from the resolver (SizedCopyService remains
+    # only for book_write until stage 2).
     # Checked on create only, so a legacy multi-size theme's sizes still save.
     # allow_another_size: a legacy theme's size copied as is (ThemeCloneService
     # copying every size of a theme from before), until design:single_size.
