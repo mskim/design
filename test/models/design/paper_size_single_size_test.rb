@@ -1,6 +1,6 @@
 require "test_helper"
 
-# A design has one paper size; another size is another design (SizedCopyService).
+# A design has one paper size; its other sizes come from the resolver.
 class Design::PaperSizeSingleSizeTest < ActiveSupport::TestCase
   setup { @theme = Design::Theme.create!(name: "One #{SecureRandom.hex(3)}", locale: "ko") }
 

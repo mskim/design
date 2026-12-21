@@ -1,7 +1,7 @@
 module Design
   # "Copy to new draft" (spec 2026-12-19 D2): the way on from a published design. On an authoring
-  # host a system design's copy is a system draft (as SizedCopyService owns it); else it is the
-  # designer's. A draft is cloned or edited instead: only a published design is copied here.
+  # host a system design's copy is a system draft; else it is the designer's. A draft is cloned or
+  # edited instead: only a published design is copied here.
   class ThemeDraftCopiesController < Design::ApplicationController
     before_action :set_theme
 

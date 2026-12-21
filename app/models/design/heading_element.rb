@@ -6,7 +6,7 @@ module Design
 
     validates :element_type, :style_name, presence: true
 
-    # UI hint only (C2 dropdown). NOT a validation: SizeGenerationService generates "quote".
+    # The types the C2 dropdown offers: a hint only, not a validation (an imported element keeps its type).
     ELEMENT_TYPES = %w[title subtitle author publisher quote].freeze
 
     scope :in_order, -> { order(:position) }

@@ -17,9 +17,10 @@ module Design
     HEIGHT_MARGIN_FIELDS = %w[top_margin_mm bottom_margin_mm].freeze
     MIN_CONTENT_MM = 20
 
-    # The sizes "copy for another size" offers. size_name follows the exported
-    # themes' "<W>mmx<H>mm"; en_name is the ASCII label a non-Korean design's
-    # name carries (a design's language comes from its file name).
+    # The house's standard sizes: a .book_design file's size takes their names
+    # (BookDesignFile#size_names), and name_label their en_name. size_name follows
+    # the exported themes' "<W>mmx<H>mm"; en_name is the ASCII label a non-Korean
+    # design's name carries (a design's language comes from its file name).
     STANDARD_SIZES = [
       { size_name: "152mmx225mm", local_name: "신국판", en_name: "152x225", width_mm: 152, height_mm: 225 },
       { size_name: "128mmx188mm", local_name: "사륙판", en_name: "128x188", width_mm: 128, height_mm: 188 },
@@ -45,8 +46,7 @@ module Design
     # Only a Page section save asks for this (save(context: :page_section)).
     validate :page_section_margins, on: :page_section
 
-    # A design has one size; derived sizes come from the resolver (SizedCopyService remains
-    # only for book_write until stage 2).
+    # A design has one size; derived sizes come from the resolver.
     # Checked on create only, so a legacy multi-size theme's sizes still save.
     # allow_another_size: a legacy theme's size copied as is (ThemeCloneService
     # copying every size of a theme from before), until design:single_size.
