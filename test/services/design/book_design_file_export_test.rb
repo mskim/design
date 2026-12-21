@@ -3,6 +3,7 @@ require "test_helper"
 # A theme's size exported as a .book_design (its samples laid out by DesignCraft) and read
 # back: the round trip a design makes between book_design and book_write.
 class Design::BookDesignFileExportTest < ActiveSupport::TestCase
+  include TestPictures
   LEGACY = Rails.root.join("test/fixtures/files/sample.book_design")
 
   setup { @dir = Dir.mktmpdir("book_design_export_test") }
@@ -20,6 +21,35 @@ class Design::BookDesignFileExportTest < ActiveSupport::TestCase
   # The fixture's Classic (title page, copyright, chapter on 128 × 188 mm), named in Korean.
   def classic
     Design::ThemeImportService.new(LEGACY).import!.tap { it.update!(name: "클래식") }
+  end
+
+  test "a published design carries its pictures under images/, as design.yml names them" do
+    designcraft_cli!
+    theme = Design::ThemeImportService.new(LEGACY).import!
+    theme.update!(book_types: %w[novel])
+    bytes = png_bytes(60, 40)
+    attach_picture!(theme.document_designs.find_by!(doc_type: "chapter"), :page_bg_image, bytes)
+    design = Design::BookDesignFile::DesignWriter.new(theme.reload).design
+    path = Design::BookDesignFile::Exporter.new(theme).publish!(@dir, design: design, published_at: Time.utc(2026, 12, 21))
+    ref = DesignCraftRb::BookDesign::Images.ref(bytes)
+    open(path) do |package|
+      assert_equal ref, package.design.doc_types.dig("chapter", "layout", "page_bg_image")
+      assert_equal({ ref => bytes }, package.images)
+    end
+  end
+
+  test "publishing a picture whose file is gone raises BookDesignFile::Error naming it, and writes no file" do
+    designcraft_cli!
+    theme = Design::ThemeImportService.new(LEGACY).import!
+    theme.update!(book_types: %w[novel])
+    chapter = theme.document_designs.find_by!(doc_type: "chapter")
+    ref = missing_picture!(chapter, :page_bg_image)
+    design = Design::BookDesignFile::DesignWriter.new(theme.reload).design # trusts the cached reference
+    error = assert_raises(Design::BookDesignFile::Error) do
+      Design::BookDesignFile::Exporter.new(theme.reload).publish!(@dir, design: design, published_at: Time.utc(2026, 12, 21))
+    end
+    assert_includes error.message, "#{ref}: its file is missing"
+    assert_empty Dir.children(@dir)
   end
 
   test "a published design is a v6 package named after the theme, with its design.yml" do

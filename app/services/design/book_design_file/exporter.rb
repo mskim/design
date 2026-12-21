@@ -58,9 +58,10 @@ module Design
 
       # The published file (spec 2026-12-19 §4.1, §6 Publish): v6, the design's design.yml
       # beside the laid-out samples, named after Theme#file_basename. The manifest leaves out the
-      # rows (`theme`): design.yml is the design.
+      # rows (`theme`): design.yml is the design. Its pictures go under images/, as design.yml names them.
       def publish!(dir, design:, published_at:)
-        write_package(dir, filename: theme.file_basename, design: design) do |manifest|
+        images = Pictures.source(Pictures.designs_of(paper_size)) # the pictures design.yml names (spec 2026-12-21 §4.1)
+        write_package(dir, filename: theme.file_basename, design: design, images: images) do |manifest|
           manifest.except("theme").merge("locale" => theme.locale, "published_at" => published_at.utc.iso8601)
         end
       end
