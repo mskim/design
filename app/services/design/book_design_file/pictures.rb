@@ -31,6 +31,19 @@ module Design
         end
       end
 
+      # A picture the image source can't give a file for: its reference and the reason ("missing":
+      # its file is gone; "unreadable": its bytes are not the ones the reference says). Check
+      # localizes it (once, whatever the size) and names the design that holds it.
+      class Broken < Error
+        attr_reader :ref, :reason
+
+        def initialize(message, ref:, reason:)
+          @ref = ref
+          @reason = reason
+          super(message)
+        end
+      end
+
       module_function
 
       # The blob's reference, from its cached metadata (when it is a reference at all), else from
@@ -106,7 +119,7 @@ module Design
       end
 
       # The image source over the designs' pictures (spec §5): a reference → its file. Every
-      # failure is a BookDesignFile::Error naming the reference: one the designs don't have, a
+      # failure is a BookDesignFile::Error (a Broken, but for an unknown reference) naming the reference: one the designs don't have, a
       # picture whose file is gone, or one whose bytes are not the ones the reference says (its
       # cached reference is trusted until here, so these surface when the file is first copied).
       # The file is always checked against the reference asked for: a lying blob, its cache
@@ -119,9 +132,9 @@ module Design
           blob = blobs[ref] or raise Error, "#{ref}: no such picture in the design"
           path(blob, ref)
         rescue ActiveStorage::FileNotFoundError
-          raise Error, "#{ref}: its file is missing"
+          raise Broken.new("#{ref}: its file is missing", ref: ref, reason: "missing")
         rescue Images::UnknownFormat => e
-          raise Error, e.message # path's message names the reference
+          raise Broken.new(e.message, ref: ref, reason: "unreadable") # path's message names the reference
         end
       end
 

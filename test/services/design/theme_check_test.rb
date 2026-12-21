@@ -48,24 +48,6 @@ class Design::ThemeCheckTest < ActiveSupport::TestCase
     seen.each_value { assert_equal bytes, File.binread(it) }
   end
 
-  test "a bad picture is reported by Check, never raised" do
-    attach_picture!(@theme.document_designs.find_by!(doc_type: "chapter"), :page_bg_image, "not a picture")
-    result = check
-    assert result["errors"].any? { it.include?("page_bg_image") }, result["errors"].inspect
-  end
-
-  test "a named picture whose file is gone is reported by Check at each size, naming it, never raised" do
-    ref = missing_picture!(@theme.document_designs.find_by!(doc_type: "chapter"), :page_bg_image)
-    result = check
-    assert_includes result["errors"], "210x297: #{ref}: its file is missing"
-  end
-
-  test "a named picture whose bytes are not the ones its name says is reported by Check, never raised" do
-    ref = lying_picture!(@theme.document_designs.find_by!(doc_type: "chapter"), :page_bg_image)
-    result = check
-    assert result["errors"].any? { it.start_with?("210x297: #{ref}: ") }, result["errors"].inspect
-  end
-
   test "a clean draft checks clean at every offered size, on the design it wrote" do
     layout = FakeLayout.new
     result = check(layout: layout)
@@ -78,16 +60,58 @@ class Design::ThemeCheckTest < ActiveSupport::TestCase
     assert_equal 1, result.dig("grid", "210x297", "chapter", "pages")
   end
 
-  def attach_image!(doc_type = "chapter")
-    attach_picture!(@theme.document_designs.find_by!(doc_type: doc_type), :heading_bg_image, png_bytes(8, 6))
+  def chapter = @theme.document_designs.find_by!(doc_type: "chapter")
+
+  def image_error(key, reason) = I18n.t("design.publishing.check.image_#{reason}", doc_type: "chapter", image: I18n.t("design.publishing.check.images.#{key}"))
+
+  def picture_errors(result) = result["errors"].select { it.include?("chapter") }
+
+  test "a design with pictures has no picture error" do
+    attach_picture!(chapter, :page_bg_image, png_bytes(8, 6))
+    attach_picture!(chapter, :heading_bg_image, svg_bytes)
+    assert_empty check["errors"]
   end
 
-  test "a design with an image is an error naming the doc type, until images can be published" do
-    assert_empty check["errors"]
-    attach_image!
-    I18n.with_locale(:ko) { assert_includes check["errors"], I18n.t("design.publishing.check.images_not_yet", doc_type: "chapter") }
-    I18n.with_locale(:en) { assert_includes check["errors"], I18n.t("design.publishing.check.images_not_yet", doc_type: "chapter") }
-    assert_match(/chapter/, I18n.t("design.publishing.check.images_not_yet", doc_type: "chapter"))
+  test "a picture that is none of the four formats, or whose file is gone, is an error naming it" do
+    attach_picture!(chapter, :page_bg_image, "GIF89a".b)
+    gone = attach_picture!(chapter, :heading_bg_image, png_bytes(2, 2)).blob
+    gone.service.delete(gone.key)
+    %i[ko en].each do |locale|
+      I18n.with_locale(locale) do
+        result = check
+        assert_includes result["errors"], image_error(:page_bg_image, :unreadable), locale
+        assert_includes result["errors"], image_error(:heading_bg_image, :missing), locale
+        assert_nil result["design_sha256"]
+        assert_equal({}, result["grid"])
+      end
+    end
+  end
+
+  test "a named picture whose file is gone is reported once, localized, though every offered size finds it" do
+    missing_picture!(chapter, :page_bg_image)
+    %i[ko en].each do |locale|
+      I18n.with_locale(locale) do
+        result = check
+        assert_operator result["sizes"].size, :>=, 2
+        assert_equal [ image_error(:page_bg_image, :missing) ], result["errors"], locale
+      end
+    end
+  end
+
+  test "a named picture whose bytes are not the ones its name says is reported once, localized" do
+    lying_picture!(chapter, :heading_bg_image)
+    I18n.with_locale(:ko) do # once: finding the lie drops the blob's cache, so a second check sees the true picture
+      result = check
+      assert_equal [ image_error(:heading_bg_image, :unreadable) ], picture_errors(result)
+      assert_equal 1, result["errors"].size, result["errors"].inspect
+    end
+  end
+
+  test "two bad pictures are two errors, each once" do
+    missing_picture!(chapter, :page_bg_image)
+    lying_picture!(chapter, :heading_bg_image)
+    result = check
+    assert_equal [ image_error(:heading_bg_image, :unreadable), image_error(:page_bg_image, :missing) ].sort, picture_errors(result).sort
   end
 
   test "a design for no book types is an error" do

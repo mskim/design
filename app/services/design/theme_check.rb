@@ -27,13 +27,6 @@ module Design
         [ BD::DesignFile.parse(yaml), BD::DesignFile.sha256(yaml) ]
       end
 
-      # The doc types (of any paper size) whose design has an image. design.yml carries none yet,
-      # so a design with one can't be published (Check and Publish both refuse).
-      def image_doc_types(theme)
-        theme.document_designs.includes(heading_bg_image_attachment: :blob)
-             .select { it.heading_bg_image.attached? }.map(&:doc_type).uniq
-      end
-
       # The SHA-256 of the design.yml the draft writes now; nil when it can't be written.
       def design_sha256(theme)
         written(theme).last
@@ -61,8 +54,9 @@ module Design
       # A missing chapter is the error above, not also a warning.
       (BookDesignFile::Exporter::DOC_TYPES - design.doc_types.keys - %w[chapter]).each { @warnings << "#{it}: #{t('no_design')}" }
       check_fonts(design)
-      check_images
       @sizes = BD::Resolver.offered_sizes(design)
+      return result if pictures_broken?
+
       materializers = @sizes.to_h { [ it, materialize(design, it) ] }.compact
       @grid = materializers.empty? ? {} : @layout.call(materializers, font_dir: @font_dir)
       @grid.each { |size, types| types.each { |type, cell| collect(size, type, cell) } }
@@ -78,10 +72,16 @@ module Design
     rescue BD::DesignFile::Invalid => e
       @errors.concat(e.problems)
       nil
+    rescue BookDesignFile::Pictures::Unreadable => e
+      # Spec 2026-12-21 §6: a picture Check can't read, or none of the four formats, is an error.
+      e.problems.each { |doc_type, key, reason| @errors << picture_error(doc_type, key, reason) }
+      nil
     rescue BookDesignFile::DesignWriter::Unwritable => e
       @errors << e.message
       nil
     end
+
+    def picture_error(doc_type, key, reason) = t("image_#{reason}", doc_type: doc_type, image: t("images.#{key}"))
 
     # The book types are validated only when they change: a size changed (or imported, or
     # copied) under them can leave some that misfit the page.
@@ -101,9 +101,17 @@ module Design
       (design.fonts - present).each { @warnings << t("missing_font", font: it) }
     end
 
-    # Images aren't in design.yml yet: publishing would lose them silently.
-    def check_images
-      self.class.image_doc_types(@theme).each { @errors << t("images_not_yet", doc_type: it) }
+    # Every picture's file, once (it is the same at every size): each one that is gone or lying is
+    # an error naming its design, all at once, and nothing is laid out around it.
+    def pictures_broken?
+      broken = false
+      owners.map(&:first).uniq.each do |ref|
+        pictures.call(ref)
+      rescue BookDesignFile::Pictures::Broken => e
+        broken = true
+        owners.select { it.first == ref }.each { @errors << picture_error(it[1], it[2], e.reason) }
+      end
+      broken
     end
 
     def materialize(design, size)
@@ -111,6 +119,11 @@ module Design
       materializer = BookDesignFile::Materializer.new(resolved, name: @theme.name, locale: @theme.locale, images: pictures)
       (materializer.warnings - design.warnings).each { @warnings << "#{size}: #{it}" }
       materializer
+    rescue BookDesignFile::Pictures::Broken => e
+      # The same at every size: reported once per picture (the errors are uniq'd), without the size.
+      picture_owners(e.ref).each { @errors << picture_error(*it, e.reason) }
+      @errors << "#{size}: #{e.message}" if picture_owners(e.ref).empty?
+      nil
     rescue BD::Error, BookDesignFile::Error, BookDesignFile::DesignWriter::Unwritable => e
       @errors << "#{size}: #{e.message}"
       nil
@@ -120,7 +133,21 @@ module Design
     # here; one whose file is gone, or whose bytes are not the ones its reference says, raises
     # BookDesignFile::Error naming the reference when the designs are built (materialize's
     # `warnings` builds them). materialize reports both: Check never crashes on one.
-    def pictures = @pictures ||= BookDesignFile::Pictures.of(@theme)
+    def pictures
+      @pictures ||= BookDesignFile::Pictures.source(designs)
+    end
+
+    def designs
+      @designs ||= @theme.default_paper_size ? BookDesignFile::Pictures.designs_of(@theme.default_paper_size) : []
+    end
+
+    # [[doc_type, key]] of the pictures that carry this reference, as the draft names them now
+    # (a lying blob's cache is dropped once found out, so this is read before the sources run).
+    def picture_owners(ref) = owners.select { it.first == ref }.map { it.drop(1) }
+
+    def owners
+      @owners ||= BookDesignFile::Pictures.refs(designs).flat_map { |dd, found| found.map { |key, r| [ r, dd.doc_type, key ] } }
+    end
 
     def collect(size, type, cell)
       cell["errors"].each { @errors << "#{size} #{type}: #{it}" }

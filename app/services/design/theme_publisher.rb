@@ -29,8 +29,6 @@ module Design
       return t(:published) if @theme.published?
       return t(:not_checked) unless result["status"] == "checked"
       return t(:check_errors) if Array(result["errors"]).any?
-      images = Design::ThemeCheck.image_doc_types(@theme)
-      return t(:images_not_yet, doc_type: images.join(", ")) if images.any?
       return t(:changed) unless sha && result["design_sha256"] == sha
       return name_taken if File.exist?(@theme.published_path)
 
@@ -40,7 +38,7 @@ module Design
     def publishable?(sha = self.class.design_sha256(@theme)) = refusal(sha).nil?
 
     def publish!
-      design, sha = Design::ThemeCheck.written(@theme) # the bytes Check hashed (design_sha256)
+      design, sha = writable # the bytes Check hashed (design_sha256)
       refuse!(refusal(sha))
       published_at = Time.current
       # The work folder sits inside the destination, so placing the file is a same-filesystem
@@ -69,6 +67,14 @@ module Design
     private
 
     def t(key, **) = I18n.t("design.publishing.refusal.#{key}", **)
+
+    # The draft written as Check hashed it: [design, sha]. [nil, nil] when it can't be written now
+    # (a picture that can't be read, no paper size): refusal then says it changed.
+    def writable
+      Design::ThemeCheck.written(@theme)
+    rescue BookDesignFile::DesignWriter::Unwritable, DesignCraftRb::BookDesign::DesignFile::Invalid
+      [ nil, nil ]
+    end
 
     # The published design whose file has this theme's name, named with its owner (a handful of
     # themes: no column to query by); the generic refusal when no row holds it.

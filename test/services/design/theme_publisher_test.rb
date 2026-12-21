@@ -48,13 +48,30 @@ class Design::ThemePublisherTest < ActiveSupport::TestCase
     refute File.exist?(@theme.published_path)
   end
 
-  test "a draft that got an image after its clean check is refused, and stays a draft" do
+  test "a design with pictures is published" do
+    attach_picture!(@theme.document_designs.find_by!(doc_type: "chapter"), :page_bg_image, png_bytes(8, 6))
     clean_check!
-    attach_picture!(@theme.document_designs.find_by!(doc_type: "chapter"), :heading_bg_image, png_bytes(8, 6))
+    publisher.publish!
+    assert @theme.reload.published?
+  end
+
+  test "a draft that got an unreadable picture after its clean check is refused as changed, and stays a draft" do
+    clean_check!
+    attach_picture!(@theme.document_designs.find_by!(doc_type: "chapter"), :page_bg_image, "not a picture".b)
     error = assert_raises(Design::ThemePublisher::NotPublishable) { publisher.publish! }
-    assert_equal I18n.t("design.publishing.refusal.images_not_yet", doc_type: "chapter"), error.message
+    assert_equal I18n.t("design.publishing.refusal.changed"), error.message
     refute @theme.reload.published?
     refute File.exist?(@theme.published_path)
+  end
+
+  test "a picture whose file went missing after the check never publishes, and the job records why" do
+    ref = missing_picture!(@theme.document_designs.find_by!(doc_type: "chapter"), :page_bg_image)
+    clean_check! # the draft still hashes: the reference is cached, its file is not read
+    assert_nothing_raised { Design::ThemePublishJob.perform_now(@theme) }
+    @theme.reload
+    refute @theme.published?
+    refute File.exist?(@theme.published_path)
+    assert_includes @theme.check_result["publish_error"], ref
   end
 
   test "a published file is never replaced" do
