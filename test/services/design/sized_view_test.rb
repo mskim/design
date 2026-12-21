@@ -31,6 +31,19 @@ class Design::SizedViewTest < ActiveSupport::TestCase
     assert_raises(Design::SizedView::Unavailable) { sized.document_design("chapter") }
   end
 
+  test "a named picture whose file is gone is Unavailable, naming it, never a crash" do
+    ref = missing_picture!(@chapter, :page_bg_image)
+    error = assert_raises(Design::SizedView::Unavailable) { sized.document_design("chapter") }
+    assert_includes error.message, "#{ref}: its file is missing"
+    assert_raises(Design::SizedView::Unavailable) { sized.paper_size }
+  end
+
+  test "a named picture whose bytes are not the ones its name says is Unavailable, naming it" do
+    ref = lying_picture!(@chapter, :heading_bg_image)
+    error = assert_raises(Design::SizedView::Unavailable) { sized.document_design("chapter") }
+    assert_includes error.message, ref
+  end
+
   test ".for: nil without a size or at the default size; a view for an offered size; NotOffered else" do
     assert_nil Design::SizedView.for(@theme, nil)
     assert_nil Design::SizedView.for(@theme, " ")

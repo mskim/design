@@ -105,6 +105,16 @@ class Design::BookDesignFilePicturesTest < ActiveSupport::TestCase
     assert_raises(Design::BookDesignFile::Error) { source.call(Images.ref(svg_bytes)) }
   end
 
+  test "the image source's picture whose file is gone, or whose bytes lie, is an Error naming it, every call" do
+    missing = missing_picture!(@chapter, :page_bg_image)
+    lying = lying_picture!(@chapter, :heading_bg_image)
+    source = Pictures.of(@theme)
+    2.times do
+      assert_equal "#{missing}: its file is missing", assert_raises(Design::BookDesignFile::Error) { source.call(missing) }.message
+      assert_match(/\A#{Regexp.escape(lying)}: /, assert_raises(Design::BookDesignFile::Error) { source.call(lying) }.message)
+    end
+  end
+
   test "picture_path: the picture's file; nil for none, or for one that can't be read" do
     assert_nil @chapter.picture_path("page_bg_image")
     bytes = png_bytes(8, 6)

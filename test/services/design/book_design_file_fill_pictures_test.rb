@@ -95,6 +95,20 @@ class Design::BookDesignFileFillPicturesTest < ActiveSupport::TestCase
     assert_match "is unsafe", error.message
   end
 
+  test "the draft's image source with a picture whose file is gone is an Error naming it" do
+    ref = missing_picture!(design_of(@source, "chapter"), :page_bg_image)
+    written = Design::BookDesignFile::DesignWriter.new(@source).design
+    error = assert_raises(Design::BookDesignFile::Error) do
+      Design::BookDesignFile.fill!(blank_theme, written, images: Pictures.of(@source))
+    end
+    assert_equal "#{ref}: its file is missing", error.message
+  end
+
+  # Each record create! makes through `proxy` (an association of one record) is passed to the block.
+  def on_create(proxy, &block)
+    proxy.singleton_class.prepend(Module.new { define_method(:create!) { |*args, **opts, &b| super(*args, **opts, &b).tap(&block) } })
+  end
+
   test "a picture the row can't save is an Error, never dropped" do
     refuse = Module.new do
       def valid?(context = nil)
@@ -104,11 +118,10 @@ class Design::BookDesignFileFillPicturesTest < ActiveSupport::TestCase
         false
       end
     end
-    Design::DocumentDesign.singleton_class.define_method(:new) { |*args, **opts, &block| super(*args, **opts, &block).extend(refuse) }
-    error = assert_raises(Design::BookDesignFile::Error) { Design::BookDesignFile.fill!(blank_theme, design, images: images) }
+    theme = blank_theme # only this theme's new design rows refuse pictures
+    on_create(theme.paper_sizes) { |paper_size| on_create(paper_size.document_designs) { it.extend(refuse) } }
+    error = assert_raises(Design::BookDesignFile::Error) { Design::BookDesignFile.fill!(theme, design, images: images) }
     assert_match(/\A\w+\.(heading_bg_image|page_bg_image): /, error.message)
     assert_match "Pictures are refused", error.message
-  ensure
-    Design::DocumentDesign.singleton_class.remove_method(:new)
   end
 end

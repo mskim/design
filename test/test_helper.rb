@@ -108,4 +108,40 @@ module TestPictures
     dd.public_send(key).attach(io: StringIO.new(bytes), filename: filename, content_type: "application/octet-stream")
     dd.public_send(key)
   end
+
+  # A picture whose reference is cached (as fill! and the Loader attach them) but whose file is
+  # gone from storage and from tmp/design_pictures: a storage cleanup, a DB copied without storage/.
+  # Its reference.
+  def missing_picture!(dd, key)
+    blob = attach_picture!(dd, key, png_bytes(rand(300..900), 7)).blob
+    ref = Design::BookDesignFile::Pictures.ref(blob)
+    blob.service.delete(blob.key)
+    FileUtils.rm_f(Design::BookDesignFile::Pictures.root.join(ref))
+    ref
+  end
+
+  # A picture whose cached metadata names bytes it doesn't hold (a direct upload can set any). Its
+  # (false) reference.
+  def lying_picture!(dd, key)
+    blob = attach_picture!(dd, key, png_bytes(rand(300..900), 9)).blob
+    blob.update!(metadata: blob.metadata.merge("sha256" => SecureRandom.hex(32), "image_format" => "png"))
+    Design::BookDesignFile::Pictures.ref(blob)
+  end
+end
+
+# The PDF a live preview lays out (generate deletes its work dir, so the bytes are taken at the
+# rasterize step), opened with HexaPDF: for tests that look at what the engine drew.
+module TestPreviewPdf
+  def preview_pdf(dd, paper_size)
+    require "hexapdf"
+    service = Design::PreviewService.new(dd, paper_size: paper_size, live: true)
+    pdf = nil
+    service.define_singleton_method(:convert_pdf_to_jpgs) do |path, dir|
+      pdf = File.binread(path)
+      Design::PdfToJpg.convert_pages(path, dir, max_pages: 1, dpi: 72)
+    end
+    result = service.generate
+    assert result[:success], "#{dd.doc_type}: #{result[:error]}"
+    HexaPDF::Document.new(io: StringIO.new(pdf))
+  end
 end

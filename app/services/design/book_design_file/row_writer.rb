@@ -61,7 +61,8 @@ module Design
       end
 
       # The picture's bytes, checked against its reference; Error with no source, a source that
-      # raises, or wrong bytes.
+      # raises, or wrong bytes. A package's source raises DesignCraftRb::BookDesign::Error, named
+      # here; a draft's (Pictures.of) raises BookDesignFile::Error naming the reference already.
       def picture_bytes(ref)
         raise Error, "#{ref}: a picture with no image source" unless @images
 

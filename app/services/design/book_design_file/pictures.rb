@@ -46,12 +46,12 @@ module Design
         "#{Images::DIR}/#{sha}.#{format}"
       end
 
-      # A file holding the picture, named by its reference under tmp/design_pictures (the engine
-      # and Package.write read pictures from files): copied once, through a part file renamed into
-      # place, from any storage service. Bytes that are not the ones the reference names (a blob
-      # whose metadata lies) never take the name: the cache is dropped, and Images::UnknownFormat.
-      def path(blob)
-        name = ref(blob)
+      # A file holding the picture, named by its reference (`name`, the blob's by default) under
+      # tmp/design_pictures (the engine and Package.write read pictures from files): copied once,
+      # through a part file renamed into place, from any storage service. Bytes that are not the
+      # ones the name says (a blob whose metadata lies) never take the name: the cache is dropped,
+      # and Images::UnknownFormat. ActiveStorage::FileNotFoundError when the blob's file is gone.
+      def path(blob, name = ref(blob))
         target = root.join(name)
         return target.to_s if target.file?
 
@@ -105,13 +105,24 @@ module Design
         found
       end
 
-      # The image source over the designs' pictures (spec §5): a reference → its file. A reference
-      # the designs don't have raises BookDesignFile::Error.
+      # The image source over the designs' pictures (spec §5): a reference → its file. Every
+      # failure is a BookDesignFile::Error naming the reference: one the designs don't have, a
+      # picture whose file is gone, or one whose bytes are not the ones the reference says (its
+      # cached reference is trusted until here, so these surface when the file is first copied).
+      # The file is always checked against the reference asked for: a lying blob, its cache
+      # dropped by path, is never answered later with its real picture's file.
       def source(designs)
         blobs = refs(designs).each_with_object({}) do |(dd, found), out|
           found.each { |key, ref| out[ref] ||= dd.public_send(key).blob }
         end
-        ->(ref) { (blob = blobs[ref]) ? path(blob) : raise(Error, "#{ref}: no such picture in the design") }
+        lambda do |ref|
+          blob = blobs[ref] or raise Error, "#{ref}: no such picture in the design"
+          path(blob, ref)
+        rescue ActiveStorage::FileNotFoundError
+          raise Error, "#{ref}: its file is missing"
+        rescue Images::UnknownFormat => e
+          raise Error, e.message # path's message names the reference
+        end
       end
 
       # A picture's bytes to attach as the reference `ref` names them (RowWriter): content type and

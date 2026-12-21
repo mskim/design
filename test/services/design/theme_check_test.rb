@@ -54,6 +54,18 @@ class Design::ThemeCheckTest < ActiveSupport::TestCase
     assert result["errors"].any? { it.include?("page_bg_image") }, result["errors"].inspect
   end
 
+  test "a named picture whose file is gone is reported by Check at each size, naming it, never raised" do
+    ref = missing_picture!(@theme.document_designs.find_by!(doc_type: "chapter"), :page_bg_image)
+    result = check
+    assert_includes result["errors"], "210x297: #{ref}: its file is missing"
+  end
+
+  test "a named picture whose bytes are not the ones its name says is reported by Check, never raised" do
+    ref = lying_picture!(@theme.document_designs.find_by!(doc_type: "chapter"), :page_bg_image)
+    result = check
+    assert result["errors"].any? { it.start_with?("210x297: #{ref}: ") }, result["errors"].inspect
+  end
+
   test "a clean draft checks clean at every offered size, on the design it wrote" do
     layout = FakeLayout.new
     result = check(layout: layout)

@@ -4,7 +4,11 @@ require "designcraft_rb"
 # Spec 2026-12-21 §4.2 (the logo) and §6 "Studio previews draw an empty logo spot as the grey LOGO
 # box": the inside cover's unit logo and the cover's logo block, as placeholders, in previews only.
 class Design::LogoSpotTest < ActiveSupport::TestCase
+  include TestPreviewPdf
+
   MM = Design::PaperSize::MM2PT
+  # LogoPlaceholder::BOX, #d9d9d9, as the engine paints it: K15.
+  K15_FILL = /\b0 0 0 0\.149\d* k\b/
 
   setup do
     @theme = Design::Theme.create!(name: "Logo #{SecureRandom.hex(3)}", locale: "ko")
@@ -84,8 +88,24 @@ class Design::LogoSpotTest < ActiveSupport::TestCase
   test "the engine draws the inside cover's and the front page's LOGO box" do
     designcraft_cli!
     [ @inside, @ps.document_designs.create!(doc_type: "front_page") ].each do |dd|
-      result = Design::PreviewService.new(dd, paper_size: @ps, live: true).generate
-      assert result[:success], "#{dd.doc_type}: #{result[:error]}"
+      assert_match K15_FILL, preview_pdf(dd, @ps).pages[0].contents, dd.doc_type
     end
+  end
+
+  test "without a publisher style the logo aligns as the body, as the engine's inside cover does" do
+    @theme.base_paragraph_styles.where(name: "publisher").destroy_all
+    body = @theme.base_paragraph_styles.find_or_initialize_by(name: "body")
+    body.update!(text_align: "right")
+    assert_equal "right", Design::LogoSpot.for(@inside.reload).align
+    body.update!(text_align: "justify")
+    assert_equal "left", Design::LogoSpot.for(@inside.reload).align
+  end
+
+  test "an alignment that is none of the four falls to the next style, then center" do
+    @inside.set_style_fields!("publisher", "text_align" => "right")
+    @inside.paragraph_styles.create!(name: "logo").update_column(:text_align, "middle")
+    assert_equal "right", Design::LogoSpot.for(@inside.reload).align
+    @inside.paragraph_styles.find_by!(name: "publisher").update_column(:text_align, "middle")
+    assert_equal "center", Design::LogoSpot.for(@inside.reload).align
   end
 end

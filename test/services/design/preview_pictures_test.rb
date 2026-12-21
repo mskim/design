@@ -5,6 +5,7 @@ require "designcraft_rb"
 # reads them, a heading image as heading_background and a full-page picture as page_background.
 class Design::PreviewPicturesTest < ActiveSupport::TestCase
   include TestPictures
+  include TestPreviewPdf
 
   setup do
     @theme = Design::Theme.create!(name: "PPic #{SecureRandom.hex(3)}", locale: "ko")
@@ -72,7 +73,10 @@ class Design::PreviewPicturesTest < ActiveSupport::TestCase
     attach_picture!(@chapter, :page_bg_image, png_bytes(40, 60))
     attach_picture!(@chapter, :heading_bg_image, svg_bytes)
     @chapter.update!(heading_bg_type: "image", page_bg_pages: "every")
-    result = Design::PreviewService.new(@chapter, paper_size: @ps, live: true).generate
-    assert result[:success], result[:error]
+    page = preview_pdf(@chapter, @ps).pages[0]
+    xobjects = page.resources[:XObject]&.each&.map { |_name, object| object }.to_a
+    images = xobjects.select { it[:Subtype] == :Image }.map { [ it[:Width], it[:Height] ] }
+    assert_includes images, [ 40, 60 ], "the page background picture, an image XObject on the first page"
+    assert_includes page.contents, "0.8 0.2 0.2 rg", "the heading picture, the SVG's #c33 rect drawn as paths"
   end
 end

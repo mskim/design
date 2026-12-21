@@ -117,7 +117,9 @@ module Design
     end
 
     # The draft's image source. A picture that can't be named raises Unreadable (an Unwritable)
-    # here, and materialize reports it: Check never crashes on one.
+    # here; one whose file is gone, or whose bytes are not the ones its reference says, raises
+    # BookDesignFile::Error naming the reference when the designs are built (materialize's
+    # `warnings` builds them). materialize reports both: Check never crashes on one.
     def pictures = @pictures ||= BookDesignFile::Pictures.of(@theme)
 
     def collect(size, type, cell)

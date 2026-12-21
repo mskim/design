@@ -2,9 +2,10 @@ module Design
   # The book's logo spot on a design (spec 2026-12-21 §4.2): the front page and the spine (the
   # cover) and the inside cover hold the book's logo in a logo_width × logo_height box (mm; 20 when
   # unset), aligned and spaced by the page type's `logo` style. Without one it takes the publisher
-  # style's alignment, with no space. designcraft_rb aligns left, center or right, so justify is
-  # passed as left; space is never negative. The studio's previews draw the empty spot as the
-  # engine's grey LOGO box; book_write places the logo itself (images plan C).
+  # style's alignment (the body's without that), with no space. designcraft_rb aligns left,
+  # center or right, so justify is passed as left; space is never negative. The studio's previews
+  # draw the empty spot as the engine's grey LOGO box; book_write places the logo itself (images
+  # plan C).
   #
   #   spot = Design::LogoSpot.for(document_design) # nil for any other page type
   #   spot.unit_logo                                # the inside cover unit's logo, in points
@@ -13,6 +14,7 @@ module Design
     DOC_TYPES = %w[front_page seneca inside_cover].freeze
     DEFAULT_MM = 20
     ALIGNS = %w[left center right].freeze
+    ALIGN_STYLES = %w[logo publisher body].freeze
 
     def self.for(document_design) = (new(document_design) if DOC_TYPES.include?(document_design.doc_type))
 
@@ -25,11 +27,16 @@ module Design
 
     def height = points(@dd.logo_height)
 
-    # left, center or right: the logo style's alignment, else the publisher's; justify is left.
+    # left, center or right: the first of the logo, publisher and body styles' alignments that is
+    # one (justify is left), else center. The body is the engine's inside cover's fallback for the
+    # publisher (FrontPages#publisher_align); a value that is none of these falls through.
     def align
-      value = @styles["logo"]&.text_align.presence || @styles["publisher"]&.text_align.presence
-      value = "left" if value == "justify"
-      ALIGNS.include?(value) ? value : "center"
+      ALIGN_STYLES.each do |name|
+        value = @styles[name]&.text_align.to_s
+        value = "left" if value == "justify"
+        return value if ALIGNS.include?(value)
+      end
+      "center"
     end
 
     def space_before = space(:space_before)
