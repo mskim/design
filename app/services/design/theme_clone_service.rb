@@ -134,9 +134,11 @@ module Design
       new_dd = dd.dup
       new_dd.paper_size = new_ps
       new_dd.save!
-      # dup skips attachments. The copy shares the blob: ActiveStorage keeps a
+      # dup skips attachments. The copy shares each picture's blob: ActiveStorage keeps a
       # blob while any attachment uses it, so the source can still be destroyed.
-      new_dd.heading_bg_image.attach(dd.heading_bg_image.blob) if dd.heading_bg_image.attached?
+      Design::BookDesignFile::Pictures::KEYS.each do |key|
+        new_dd.public_send(key).attach(dd.public_send(key).blob) if dd.public_send(key).attached?
+      end
 
       # DocumentDesign after_create (DefaultGenerator.call_for) seeds default
       # paragraph styles + heading elements; clear them before copying the

@@ -257,6 +257,18 @@ class Design::ThemeCloneServiceTest < ActiveSupport::TestCase
     assert ActiveStorage::Blob.exists?(image.blob.id), "the copy keeps its image"
   end
 
+  test "a document design's page background picture is copied, with how it shows" do
+    ps = @source.paper_sizes.create!(size_name: "신국판", local_name: "신국판", width_mm: 152, height_mm: 225)
+    dd = ps.document_designs.create!(doc_type: "chapter", page_bg_pages: "every", page_bg_fit: "fit", page_bg_opacity: 40)
+    dd.page_bg_image.attach(io: StringIO.new("img"), filename: "bg.png", content_type: "image/png")
+
+    cloned = Design::ThemeCloneService.new(@source, user: @user, paper_size: ps).clone
+    copy = cloned.document_designs.find_by!(doc_type: "chapter")
+
+    assert_equal dd.page_bg_image.blob, copy.page_bg_image.blob
+    assert_equal [ "every", "fit", 40 ], [ copy.page_bg_pages, copy.page_bg_fit, copy.page_bg_opacity ]
+  end
+
   test "paper_size: a size of another theme is refused" do
     other = Design::Theme.create!(name: "Other #{SecureRandom.hex(3)}", locale: "ko")
     ps = other.paper_sizes.create!(size_name: "신국판", width_mm: 152, height_mm: 225)
