@@ -58,6 +58,7 @@ module Design
       return result if pictures_broken?
 
       materializers = @sizes.to_h { [ it, materialize(design, it) ] }.compact
+      @warnings.concat(Resolution.warnings(materializers))
       @grid = materializers.empty? ? {} : @layout.call(materializers, font_dir: @font_dir)
       @grid.each { |size, types| types.each { |type, cell| collect(size, type, cell) } }
       result

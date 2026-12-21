@@ -40,6 +40,7 @@ en:
         no_pages: "laid out no pages"
         image_unreadable: "%{doc_type}: the %{image} is not a JPEG, PNG, SVG or PDF file. Replace it"
         image_missing: "%{doc_type}: the %{image}'s file is missing. Upload it again"
+        low_resolution: "%{doc_type}: the %{image} prints at %{dpi} dpi at %{size}; 300 dpi or more prints sharp"
         images:
           heading_bg_image: "heading image"
           page_bg_image: "page background image"

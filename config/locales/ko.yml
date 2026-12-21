@@ -40,6 +40,7 @@ ko:
         no_pages: "조판된 페이지가 없습니다"
         image_unreadable: "%{doc_type}: %{image}가 JPEG, PNG, SVG, PDF 파일이 아닙니다. 다른 파일로 바꾸세요"
         image_missing: "%{doc_type}: %{image} 파일이 없습니다. 다시 올리세요"
+        low_resolution: "%{doc_type}: %{image}의 해상도가 %{size}에서 %{dpi} dpi입니다. 300 dpi 이상이어야 선명하게 인쇄됩니다"
         images:
           heading_bg_image: "제목 배경 이미지"
           page_bg_image: "전면 배경 이미지"

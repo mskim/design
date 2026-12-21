@@ -197,4 +197,13 @@ class Design::ThemeCheckTest < ActiveSupport::TestCase
     assert_equal sha, Design::ThemeCheck.design_sha256(@theme)
     assert_equal sha, check["design_sha256"]
   end
+  test "a picture under 300 dpi where it prints largest is a warning, not an error" do
+    attach_picture!(chapter, :page_bg_image, png_bytes(1000, 1500, header_only: true))
+    result = check
+    assert_empty result["errors"]
+    image = I18n.t("design.publishing.check.images.page_bg_image")
+    assert_includes result["warnings"], I18n.t("design.publishing.check.low_resolution", doc_type: "chapter", image: image, dpi: 117, size: "210x297")
+    assert_empty result["warnings"].grep(/128x188.*dpi|dpi.*128x188/)
+  end
+
 end
