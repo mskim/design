@@ -20,6 +20,7 @@ module Design
       removals = picture_removals
       if @document_design.update(document_design_params)
         removals.each { @document_design.public_send(it).purge_later }
+        save_logo_style
         Design::ThemeDbExportService.new(@theme).export!
         redirect_to helpers.edit_theme_paper_size_document_design_path(@theme, @paper_size, @document_design), notice: "Document design updated."
       else

@@ -122,7 +122,7 @@ module Design
             render_page_picture_section if page_picture?
             render_document_cover_section
             render_image_opacity_section if Design::DocumentDesign::COVER_PANEL_TYPES.include?(@document_design.doc_type)
-            render_logo_section if @document_design.doc_type == "front_page"
+            render_logo_section if Design::LogoSpot::DOC_TYPES.include?(@document_design.doc_type)
           end
         end
 
@@ -134,18 +134,42 @@ module Design
           end
         end
 
+        # Where the book's logo goes (spec 2026-12-21 §4.2, Design::LogoSpot): its box in mm, and the
+        # page type's `logo` style (alignment, spacing), saved as that style's fields.
         def render_logo_section
           group_box("space", I18n.t("design.properties_panel.logo")) do
             rows do
-              number_field(I18n.t("design.properties_panel.logo_width"), :logo_width, step: "0.1")
-              number_field(I18n.t("design.properties_panel.logo_height"), :logo_height, step: "0.1")
+              number_field(I18n.t("design.properties_panel.logo_width"), :logo_width, step: "0.1", unit: :mm, placeholder: Design::LogoSpot::DEFAULT_MM)
+              number_field(I18n.t("design.properties_panel.logo_height"), :logo_height, step: "0.1", unit: :mm, placeholder: Design::LogoSpot::DEFAULT_MM)
             end
             rows do
-              select_field(I18n.t("design.properties_panel.logo_position"), :logo_position,
-                           Design::DocumentDesign::LOGO_POSITIONS, i18n_scope: "logo_position")
-              number_field(I18n.t("design.properties_panel.logo_offset"), :logo_offset, step: "0.1")
+              logo_align_field
+              logo_space_field(:space_before)
+              logo_space_field(:space_after)
             end
           end
+        end
+
+        # The page type's own `logo` style row (nil until a field is set).
+        def logo_style = @logo_style ||= @document_design.paragraph_styles.find { it.name == "logo" }
+
+        def logo_align_field
+          field_row(I18n.t("design.properties_panel.logo_align")) do
+            select(name: "logo_style[text_align]", class: CONTROL, **disabled_attr) do
+              current = logo_style&.text_align.to_s
+              option(value: "", selected: current.empty?) { I18n.t("design.properties_panel.logo_align_default") }
+              Design::LogoSpot::ALIGNS.each do |align|
+                option(value: align, selected: align == current) { I18n.t("design.options.text_align.#{align}") }
+              end
+            end
+          end
+        end
+
+        def logo_space_field(field)
+          render Design::Views::Inputs::NumberField.new(
+            name: "logo_style[#{field}]", value: field_value(logo_style&.public_send(field)),
+            label: I18n.t("design.properties_panel.logo_#{field}"), unit: :pt, step: 0.5, min: 0,
+            layout: :inline, disabled: disabled_attr[:disabled] == true)
         end
 
         ANCHOR_LABELS = {

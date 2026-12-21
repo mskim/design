@@ -125,39 +125,78 @@ class Design::DocumentDesignsEditTest < ActionDispatch::IntegrationTest
     assert_equal "cover", wing.photo_fit
   end
 
-  test "update persists image_opacity + logo params for a front_page design" do
+  test "update persists image_opacity, the logo box and the logo style for a front_page design" do
     front_page = @ps.document_designs.create!(doc_type: "front_page")
-    patch design.theme_paper_size_document_design_path(@theme, @ps, front_page), params: { document_design: {
-      image_opacity: 40, logo_width: 25, logo_height: 10, logo_position: "left", logo_offset: 3
-    } }
+    patch design.theme_paper_size_document_design_path(@theme, @ps, front_page), params: {
+      document_design: { image_opacity: 40, logo_width: 25, logo_height: 10 },
+      logo_style: { text_align: "right", space_before: "4", space_after: "" }
+    }
     assert_response :redirect
     front_page.reload
     assert_equal 40, front_page.image_opacity
-    assert_equal "left", front_page.logo_position
     assert_in_delta 25.0, front_page.logo_width.to_f, 0.001
     assert_in_delta 10.0, front_page.logo_height.to_f, 0.001
-    assert_in_delta 3.0, front_page.logo_offset.to_f, 0.001
+    style = front_page.paragraph_styles.find_by!(name: "logo")
+    assert_equal [ "right", 4.0, nil ], [ style.text_align, style.space_before&.to_f, style.space_after ]
+    assert_equal "right", Design::LogoSpot.for(front_page).align
   end
 
-  test "edit shows image_opacity for a cover panel and logo only for front_page" do
-    front_page = @ps.document_designs.create!(doc_type: "front_page")
-    get design.edit_theme_paper_size_document_design_path(@theme, @ps, front_page)
-    assert_response :success
-    assert_select "[name='document_design[image_opacity]']"
-    assert_select "[name='document_design[logo_position]']"
+  test "edit shows image_opacity for a cover panel; the logo section on the front page, the spine and the inside cover" do
+    %w[front_page seneca inside_cover].each do |type|
+      get design.edit_theme_paper_size_document_design_path(@theme, @ps, @ps.document_designs.create!(doc_type: type))
+      assert_response :success
+      assert_select "[name='document_design[logo_width]'][placeholder='20']", 1, type
+      assert_select "select[name='logo_style[text_align]'] option[value='']", 1, type
+      assert_select "[name='logo_style[space_before]']", 1, type
+      assert_select "[name='logo_style[space_after]']", 1, type
+      assert_select "[name='document_design[logo_position]'], [name='document_design[logo_offset]']", 0, type
+    end
 
-    # non-front_page cover panel (back_page): image_opacity renders, logo does NOT
     back_page = @ps.document_designs.create!(doc_type: "back_page")
     get design.edit_theme_paper_size_document_design_path(@theme, @ps, back_page)
     assert_response :success
     assert_select "[name='document_design[image_opacity]']"
-    assert_select "[name='document_design[logo_position]']", count: 0
+    assert_select "[name='document_design[logo_width]']", count: 0
 
-    # interior doc_type (@dd is a chapter): neither section renders
     get design.edit_theme_paper_size_document_design_path(@theme, @ps, @dd)
     assert_response :success
     assert_select "[name='document_design[image_opacity]']", count: 0
-    assert_select "[name='document_design[logo_position]']", count: 0
+    assert_select "[name='document_design[logo_width]']", count: 0
+  end
+
+  test "a blank logo alignment takes the publisher's again" do
+    inside = @ps.document_designs.create!(doc_type: "inside_cover")
+    inside.set_style_fields!("logo", "text_align" => "right", "space_before" => "3")
+    patch design.theme_paper_size_document_design_path(@theme, @ps, inside),
+          params: { document_design: { logo_width: 30 }, logo_style: { text_align: "" } }
+    assert_response :redirect
+    assert_nil inside.reload.paragraph_styles.find_by(name: "logo")&.text_align
+    assert_equal "center", Design::LogoSpot.for(inside).align
+  end
+
+  test "a logo style sent for a page type without a logo spot is ignored" do
+    patch design.theme_paper_size_document_design_path(@theme, @ps, @dd),
+          params: { document_design: { heading_height_in_lines: 5 }, logo_style: { text_align: "right" } }
+    assert_response :redirect
+    assert_nil @dd.reload.paragraph_styles.find_by(name: "logo")
+  end
+
+  test "a save with blank logo fields creates no logo row" do
+    inside = @ps.document_designs.create!(doc_type: "inside_cover")
+    patch design.theme_paper_size_document_design_path(@theme, @ps, inside),
+          params: { document_design: { logo_width: 30 }, logo_style: { text_align: "", space_before: "", space_after: "" } }
+    assert_response :redirect
+    assert_nil inside.reload.paragraph_styles.find_by(name: "logo")
+  end
+
+  test "a save that blanks the only set logo field removes the row, and the written design has no logo" do
+    inside = @ps.document_designs.create!(doc_type: "inside_cover")
+    inside.set_style_fields!("logo", "text_align" => "right")
+    patch design.theme_paper_size_document_design_path(@theme, @ps, inside),
+          params: { document_design: { logo_width: 30 }, logo_style: { text_align: "", space_before: "", space_after: "" } }
+    assert_response :redirect
+    assert_nil inside.reload.paragraph_styles.find_by(name: "logo")
+    refute_match(/^\s*logo:/, Design::BookDesignFile::DesignWriter.new(@theme.reload).to_yaml)
   end
 
   test "edit renders the editor toolbar with clickable theme and paper-size links" do

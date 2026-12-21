@@ -147,10 +147,6 @@ en:
         center: "Center"
         top: "Top"
         bottom: "Bottom"
-      logo_position:
-        left: "Left"
-        center: "Center"
-        right: "Right"
       photo_fit:
         cover: "Cover (crop to fill)"
         contain: "Contain (fit whole)"
@@ -221,8 +217,10 @@ en:
       logo: "Logo"
       logo_width: "Width"
       logo_height: "Height"
-      logo_position: "Position"
-      logo_offset: "Offset"
+      logo_align: "Alignment"
+      logo_align_default: "As the publisher"
+      logo_space_before: "Space above"
+      logo_space_after: "Space below"
       photo_layout: "Author Photo"
       photo_grid_width: "Grid Width"
       photo_grid_height: "Grid Height"

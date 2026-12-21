@@ -116,7 +116,7 @@ module Design
         :heading_bg_gradient_start, :heading_bg_gradient_end, :heading_bg_gradient_angle,
         :text_box_anchor_position, :text_box_grid_width, :text_box_grid_height,
         :page_bg_color, :has_document_cover, :cover_type,
-        :image_opacity, :logo_width, :logo_height, :logo_position, :logo_offset,
+        :image_opacity, :logo_width, :logo_height,
         *PICTURE_PARAMS,
         heading_elements_attributes: [ :id, :element_type, :style_name, :position, :_destroy ]
       )
@@ -141,6 +141,31 @@ module Design
       Design::BookDesignFile::Pictures::KEYS.each do |key|
         saved = removed.include?(key) ? nil : @document_design.public_send(:"#{key}_attachment")
         dd.association(:"#{key}_attachment").target = saved
+      end
+    end
+
+    LOGO_STYLE_FIELDS = %w[text_align space_before space_after].freeze
+
+    # The logo section's alignment and spacing: the page type's `logo` style (Design::LogoSpot),
+    # on every size, a blank value back to inherit. Only where the page type has a logo spot.
+    def save_logo_style
+      return unless Design::LogoSpot::DOC_TYPES.include?(@document_design.doc_type) && params[:logo_style].present?
+
+      values = params.require(:logo_style).permit(*LOGO_STYLE_FIELDS).to_h
+      values["text_align"] = nil if values.key?("text_align") && !Design::LogoSpot::ALIGNS.include?(values["text_align"])
+      return if values.values.all?(&:blank?) && !@document_design.paragraph_styles.exists?(name: "logo")
+
+      @document_design.set_style_fields!("logo", values)
+      drop_empty_logo_style
+    end
+
+    # A Save that blanks every field must not leave a `logo` row with nothing set: DesignWriter
+    # would write `logo: {}` and change design_sha256 for a change that does nothing. The `logo`
+    # style has no parent, so the model keeps its emptied rows; they go here, on every size.
+    def drop_empty_logo_style
+      @document_design.same_doc_type_designs.find_each do |dd|
+        row = dd.paragraph_styles.find_by(name: "logo")
+        row.destroy! if row && Design::ParagraphStyle::STYLE_FIELDS.all? { row[it].nil? }
       end
     end
   end

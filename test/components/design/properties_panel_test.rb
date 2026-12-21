@@ -366,6 +366,19 @@ class Design::PropertiesPanelTest < ActiveSupport::TestCase
     assert title_pos < body_pos, "title should appear before body in canonical order"
   end
 
+  test "the logo section: the box in mm (20 when unset), alignment as the publisher's by default, the spacing" do
+    @dd = @ps.document_designs.create!(doc_type: "inside_cover", logo_width: 30)
+    @dd.set_style_fields!("logo", "space_before" => "6")
+    html = render_panel(tab: "layout")
+    assert_includes html, %(name="document_design[logo_width]")
+    assert_includes html, %(placeholder="20")
+    assert_includes html, %(name="logo_style[text_align]")
+    assert_includes html, I18n.t("design.properties_panel.logo_align_default")
+    assert_match(/(name="logo_style\[space_before\]"[^>]*value="6|value="6[^"]*"[^>]*name="logo_style\[space_before\]")/, html)
+    refute_includes html, "logo_position"
+    refute_includes html, "logo_offset"
+  end
+
   private
 
   # Build and render the panel, stubbing out the URL helpers that need a request context.
