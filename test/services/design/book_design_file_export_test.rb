@@ -9,13 +9,6 @@ class Design::BookDesignFileExportTest < ActiveSupport::TestCase
   setup { @dir = Dir.mktmpdir("book_design_export_test") }
   teardown { FileUtils.rm_rf(@dir) }
 
-  def designcraft_cli!
-    require "designcraft_rb"
-    DesignCraftRb::Client.find_cli
-  rescue LoadError, DesignCraftRb::CliNotFound => e
-    skip e.message
-  end
-
   def open(path, &) = DesignCraftRb::BookDesign::Package.open(path, &)
 
   # The fixture's Classic (title page, copyright, chapter on 128 × 188 mm), named in Korean.

@@ -246,7 +246,7 @@ ko:
       page_bg_fit: "맞춤"
       page_bg_opacity: "투명도"
       remove_image: "이미지 빼기"
-      picture_unreadable: "JPEG, PNG, SVG, PDF 파일이 아닙니다. 확인에서 오류로 나옵니다"
+      picture_unreadable: "이 이미지를 읽을 수 없습니다. 확인에서 오류로 나옵니다"
       pictures_default_size_only: "이미지는 기본 크기의 디자인에서 정합니다"
 
     fields:

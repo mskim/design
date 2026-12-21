@@ -4,13 +4,6 @@ require "test_helper"
 class Design::ThemeCheckLayoutTest < ActiveSupport::TestCase
   LEGACY = Rails.root.join("test/fixtures/files/sample.book_design")
 
-  def designcraft_cli!
-    require "designcraft_rb"
-    DesignCraftRb::Client.find_cli
-  rescue LoadError, DesignCraftRb::CliNotFound => e
-    skip e.message
-  end
-
   # A designcraft-cli that is gone: every call fails with `error`; closing the file breaks the pipe.
   class DeadClient
     def initialize(error) = @error = error

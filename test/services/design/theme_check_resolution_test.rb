@@ -29,8 +29,8 @@ class Design::ThemeCheckResolutionTest < ActiveSupport::TestCase
 
   def materializers = { "210x297" => materializer }
 
-  def warning(key, dpi)
-    I18n.t("design.publishing.check.low_resolution", doc_type: "chapter", image: I18n.t("design.publishing.check.images.#{key}"), dpi: dpi, size: "210x297")
+  def warning(key, dpi, size = "210x297")
+    I18n.t("design.publishing.check.low_resolution", doc_type: "chapter", image: I18n.t("design.publishing.check.images.#{key}"), dpi: dpi, size: size)
   end
 
   test "a full-page fill is measured over the page and its bleed; 300 dpi or more is no warning" do
@@ -56,6 +56,23 @@ class Design::ThemeCheckResolutionTest < ActiveSupport::TestCase
   test "SVG and PDF are exempt" do
     attach_picture!(@chapter, :page_bg_image, svg_bytes)
     assert_empty Resolution.warnings(materializers)
+    attach_picture!(@chapter, :page_bg_image, "%PDF-1.4\n%%EOF\n".b)
+    assert_equal "pdf", File.extname(materializer.document_design("chapter").picture_path("page_bg_image")).delete_prefix(".")
+    assert_empty Resolution.warnings(materializers)
+  end
+
+  test "a heading image on a page type the engine draws no heading band for is never measured" do
+    poem = @ps.document_designs.create!(doc_type: "poem", heading_bg_type: "image")
+    attach_picture!(poem, :heading_bg_image, png_bytes(100, 100, header_only: true))
+    assert_empty Resolution.warnings(materializers)
+  end
+
+  test "the lowest dpi across the sizes given is warned, once, with its size" do
+    attach_picture!(@chapter, :page_bg_image, png_bytes(1000, 1500, header_only: true)) # 189 dpi at 128x188, 117 at A4
+    a4 = materializer
+    a4.document_design("chapter").define_singleton_method(:picture_path) { |*| nil } # unmeasured at the largest size
+    found = Resolution.warnings({ "210x297" => a4, "128x188" => materializer("128x188") })
+    assert_equal [ warning("page_bg_image", 189, "128x188") ], found
   end
 
   test "measured at the largest size given" do

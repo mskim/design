@@ -6,13 +6,6 @@ class Design::TableStylePreviewServiceTest < ActiveSupport::TestCase
     @ts = @theme.table_styles.find_by(name: "grid")
   end
 
-  def designcraft_cli!
-    require "designcraft_rb"
-    DesignCraftRb::Client.find_cli
-  rescue LoadError, DesignCraftRb::CliNotFound => e
-    skip e.message
-  end
-
   def assert_jpeg(blob)
     assert blob.is_a?(String) && blob.bytesize > 1000, "blob too small: #{blob&.bytesize.inspect}"
     assert_equal "\xFF\xD8".b, blob.byteslice(0, 2), "not a JPEG (missing SOI marker)"

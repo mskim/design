@@ -33,6 +33,19 @@ module Design
       rescue BD::DesignFile::Invalid, BookDesignFile::DesignWriter::Unwritable
         nil
       end
+
+      # A picture's problem as Check reports it: reason "missing" or "unreadable".
+      def picture_error(doc_type, key, reason)
+        I18n.t("design.publishing.check.image_#{reason}", doc_type: doc_type, image: I18n.t("design.publishing.check.images.#{key}"))
+      end
+
+      # A Pictures::Broken's errors: one per picture that carries its reference (its message when
+      # none does: the draft changed meanwhile).
+      def picture_errors(broken)
+        return [ broken.message ] if broken.owners.empty?
+
+        broken.owners.map { |doc_type, key| picture_error(doc_type, key, broken.reason) }
+      end
     end
 
     def initialize(theme, layout: self.class.layout, font_dir: DesignCraftRb.font_dir)
@@ -74,15 +87,17 @@ module Design
       @errors.concat(e.problems)
       nil
     rescue BookDesignFile::Pictures::Unreadable => e
-      # Spec 2026-12-21 §6: a picture Check can't read, or none of the four formats, is an error.
+      # Spec 2026-12-21 §6: a picture Check can't read, or none of the four formats, is an error;
+      # the pictures that can be named are checked too, so one run reports every picture problem.
       e.problems.each { |doc_type, key, reason| @errors << picture_error(doc_type, key, reason) }
+      pictures_broken?
       nil
     rescue BookDesignFile::DesignWriter::Unwritable => e
       @errors << e.message
       nil
     end
 
-    def picture_error(doc_type, key, reason) = t("image_#{reason}", doc_type: doc_type, image: t("images.#{key}"))
+    def picture_error(...) = self.class.picture_error(...)
 
     # The book types are validated only when they change: a size changed (or imported, or
     # copied) under them can leave some that misfit the page.
@@ -102,17 +117,16 @@ module Design
       (design.fonts - present).each { @warnings << t("missing_font", font: it) }
     end
 
-    # Every picture's file, once (it is the same at every size): each one that is gone or lying is
-    # an error naming its design, all at once, and nothing is laid out around it.
+    # Every picture's file, checked once (it is the same at every size) against its own blob:
+    # each one that is gone or lying is an error naming its design, all at once, and nothing is
+    # laid out around it.
     def pictures_broken?
-      broken = false
-      owners.map(&:first).uniq.each do |ref|
-        pictures.call(ref)
-      rescue BookDesignFile::Pictures::Broken => e
-        broken = true
-        owners.select { it.first == ref }.each { @errors << picture_error(it[1], it[2], e.reason) }
+      before = @errors.size
+      owners.each do |ref, dd, key|
+        reason = BookDesignFile::Pictures.fault(dd.public_send(key).blob, ref)
+        @errors << picture_error(dd.doc_type, key, reason) if reason
       end
-      broken
+      @errors.size > before
     end
 
     def materialize(design, size)
@@ -121,19 +135,22 @@ module Design
       (materializer.warnings - design.warnings).each { @warnings << "#{size}: #{it}" }
       materializer
     rescue BookDesignFile::Pictures::Broken => e
-      # The same at every size: reported once per picture (the errors are uniq'd), without the size.
-      picture_owners(e.ref).each { @errors << picture_error(*it, e.reason) }
-      @errors << "#{size}: #{e.message}" if picture_owners(e.ref).empty?
+      # Only a race (pictures_broken? checked every file): reported once per picture (the errors are uniq'd).
+      @errors.concat(self.class.picture_errors(e))
+      nil
+    rescue BookDesignFile::Pictures::Unreadable => e
+      # Only a race too: a picture that turned unnameable after owners named it.
+      e.problems.each { |doc_type, key, reason| @errors << picture_error(doc_type, key, reason) }
       nil
     rescue BD::Error, BookDesignFile::Error, BookDesignFile::DesignWriter::Unwritable => e
       @errors << "#{size}: #{e.message}"
       nil
     end
 
-    # The draft's image source. A picture that can't be named raises Unreadable (an Unwritable)
-    # here; one whose file is gone, or whose bytes are not the ones its reference says, raises
-    # BookDesignFile::Error naming the reference when the designs are built (materialize's
-    # `warnings` builds them). materialize reports both: Check never crashes on one.
+    # The draft's image source. A picture that can't be named raises Unreadable here; one whose
+    # file is gone, or whose bytes are not the ones its reference says, raises Pictures::Broken
+    # when the designs are built (materialize's `warnings` builds them). pictures_broken? finds
+    # both first; materialize reports them in a race: Check never crashes on one.
     def pictures
       @pictures ||= BookDesignFile::Pictures.source(designs)
     end
@@ -142,12 +159,16 @@ module Design
       @designs ||= @theme.default_paper_size ? BookDesignFile::Pictures.designs_of(@theme.default_paper_size) : []
     end
 
-    # [[doc_type, key]] of the pictures that carry this reference, as the draft names them now
-    # (a lying blob's cache is dropped once found out, so this is read before the sources run).
-    def picture_owners(ref) = owners.select { it.first == ref }.map { it.drop(1) }
-
+    # [[ref, dd, key]] of the pictures that can be named, as the draft names them now (a lying
+    # blob's cache is dropped once found out, so this is read before any file is checked). One that
+    # can't be named is an error: written_design reports it, or, in a race, it is reported here.
     def owners
-      @owners ||= BookDesignFile::Pictures.refs(designs).flat_map { |dd, found| found.map { |key, r| [ r, dd.doc_type, key ] } }
+      @owners ||= begin
+        problems = []
+        found = BookDesignFile::Pictures.refs(designs, problems: problems)
+        problems.each { |doc_type, key, reason| @errors << picture_error(doc_type, key, reason) }
+        found.flat_map { |dd, refs| refs.map { |key, ref| [ ref, dd, key ] } }
+      end
     end
 
     def collect(size, type, cell)

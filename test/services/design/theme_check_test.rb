@@ -114,6 +114,24 @@ class Design::ThemeCheckTest < ActiveSupport::TestCase
     assert_equal [ image_error(:heading_bg_image, :unreadable), image_error(:page_bg_image, :missing) ].sort, picture_errors(result).sort
   end
 
+  test "a picture none of the four formats doesn't hide another design's missing picture: both errors, each once" do
+    attach_picture!(chapter, :page_bg_image, "GIF89a".b)
+    missing_picture!(@theme.default_paper_size.document_designs.find_or_create_by!(doc_type: "prologue"), :page_bg_image)
+    errors = check["errors"]
+    prologue = I18n.t("design.publishing.check.image_missing", doc_type: "prologue", image: I18n.t("design.publishing.check.images.page_bg_image"))
+    assert_equal 1, errors.count(image_error(:page_bg_image, :unreadable)), errors.inspect
+    assert_equal 1, errors.count(prologue), errors.inspect
+  end
+
+  test "a picture that turns unreadable while Check runs is a localized error, not a crash" do
+    pictures = Design::BookDesignFile::Pictures
+    source = pictures.method(:source)
+    pictures.define_singleton_method(:source) { |*| raise pictures::Unreadable, [ [ "chapter", "page_bg_image", "unreadable" ] ] }
+    assert_includes check["errors"], image_error(:page_bg_image, :unreadable)
+  ensure
+    pictures.define_singleton_method(:source, source)
+  end
+
   test "a design for no book types is an error" do
     @theme.update!(book_types: [])
     assert_includes check["errors"], I18n.t("design.publishing.check.no_book_types")
@@ -197,6 +215,7 @@ class Design::ThemeCheckTest < ActiveSupport::TestCase
     assert_equal sha, Design::ThemeCheck.design_sha256(@theme)
     assert_equal sha, check["design_sha256"]
   end
+
   test "a picture under 300 dpi where it prints largest is a warning, not an error" do
     attach_picture!(chapter, :page_bg_image, png_bytes(1000, 1500, header_only: true))
     result = check
@@ -205,5 +224,4 @@ class Design::ThemeCheckTest < ActiveSupport::TestCase
     assert_includes result["warnings"], I18n.t("design.publishing.check.low_resolution", doc_type: "chapter", image: image, dpi: 117, size: "210x297")
     assert_empty result["warnings"].grep(/128x188.*dpi|dpi.*128x188/)
   end
-
 end

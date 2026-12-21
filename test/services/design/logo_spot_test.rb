@@ -17,12 +17,6 @@ class Design::LogoSpotTest < ActiveSupport::TestCase
     @inside = @ps.document_designs.create!(doc_type: "inside_cover")
   end
 
-  def designcraft_cli!
-    DesignCraftRb::Client.find_cli
-  rescue DesignCraftRb::CliNotFound => e
-    skip e.message
-  end
-
   def rows(dd)
     out = DesignCraftRb::UnitRows.new
     Design::PreviewService.new(dd, paper_size: @ps).send(:populate_database, out)

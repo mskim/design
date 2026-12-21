@@ -64,14 +64,30 @@ class Design::ThemePublisherTest < ActiveSupport::TestCase
     refute File.exist?(@theme.published_path)
   end
 
-  test "a picture whose file went missing after the check never publishes, and the job records why" do
-    ref = missing_picture!(@theme.document_designs.find_by!(doc_type: "chapter"), :page_bg_image)
+  # The real Exporter, but nothing is laid out: the pictures are resolved first, so no designcraft-cli.
+  test "a picture whose file went missing after the check never publishes, and the job records why, localized" do
+    missing_picture!(@theme.document_designs.find_by!(doc_type: "chapter"), :page_bg_image)
     clean_check! # the draft still hashes: the reference is cached, its file is not read
+    client_open = DesignCraftRb::Client.method(:open)
+    DesignCraftRb::Client.define_singleton_method(:open) { |*| raise "laid out before the pictures were resolved" }
     assert_nothing_raised { Design::ThemePublishJob.perform_now(@theme) }
     @theme.reload
     refute @theme.published?
     refute File.exist?(@theme.published_path)
-    assert_includes @theme.check_result["publish_error"], ref
+    image = I18n.t("design.publishing.check.images.page_bg_image")
+    assert_equal I18n.t("design.publishing.check.image_missing", doc_type: "chapter", image: image), @theme.check_result["publish_error"]
+  ensure
+    DesignCraftRb::Client.define_singleton_method(:open, client_open)
+  end
+
+  test "a picture the writer can't give a file for refuses the publish, localized" do
+    clean_check!
+    broken = Design::BookDesignFile::Pictures::Broken.new("images/x.png: its bytes lie", ref: "images/x.png", reason: "unreadable",
+                                                          owners: [ [ "chapter", "heading_bg_image" ] ])
+    error = assert_raises(Design::ThemePublisher::NotPublishable) { publisher(->(*) { raise broken }).publish! }
+    image = I18n.t("design.publishing.check.images.heading_bg_image")
+    assert_equal I18n.t("design.publishing.check.image_unreadable", doc_type: "chapter", image: image), error.message
+    refute @theme.reload.published?
   end
 
   test "a published file is never replaced" do

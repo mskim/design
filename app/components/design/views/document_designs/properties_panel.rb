@@ -393,7 +393,8 @@ module Design
         def pictures_here? = @paper_size.default_size?
 
         # A picture's upload (the four formats), its current file, a note when it can't be read
-        # (Check reports it) and a box to remove it.
+        # (Check reports it) and a box to remove it: only for a saved picture (a save that failed
+        # leaves its upload attached in memory, never stored).
         def picture_field(key)
           unless pictures_here?
             p(class: "text-xs text-slate-500", data: { pictures_default_size: true }) { I18n.t("design.properties_panel.pictures_default_size_only") }
@@ -403,7 +404,7 @@ module Design
           input(type: "file", name: "document_design[#{key}]", accept: Design::BookDesignFile::Pictures::ACCEPT,
                 class: "w-full text-xs", **disabled_attr)
           picture = @document_design.public_send(key)
-          return unless picture.attached?
+          return unless picture.attached? && picture.attachment.persisted?
 
           p(class: "text-xs text-slate-500 mt-1") { I18n.t("design.properties_panel.current_image", filename: picture.filename) }
           unless @document_design.picture_path(key)

@@ -86,12 +86,6 @@ class Design::PreviewServiceCacheDirTest < ActiveSupport::TestCase
     assert_raises(ArgumentError) { Design::PreviewService.new(dd, paper_size: ps, live: true, cache_dir: dir) }
   end
 
-  def designcraft_cli!
-    DesignCraftRb::Client.find_cli
-  rescue LoadError, DesignCraftRb::CliNotFound => e
-    skip e.message
-  end
-
   test "DesignCraft lays a materialized design out (no DB rows behind it)" do
     designcraft_cli!
     result = Design::PreviewService.new(@m.document_design("chapter"), paper_size: @m.paper_size, cache_dir: dir).generate

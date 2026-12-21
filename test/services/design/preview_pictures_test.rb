@@ -13,12 +13,6 @@ class Design::PreviewPicturesTest < ActiveSupport::TestCase
     @chapter = @ps.document_designs.create!(doc_type: "chapter")
   end
 
-  def designcraft_cli!
-    DesignCraftRb::Client.find_cli
-  rescue DesignCraftRb::CliNotFound => e
-    skip e.message
-  end
-
   def document_row(dd)
     out = DesignCraftRb::UnitRows.new
     Design::PreviewService.new(dd, paper_size: @ps).send(:populate_database, out)

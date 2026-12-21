@@ -98,9 +98,9 @@ module Design
     end
 
     # Pictures, and how a page background shows, are the whole design's (spec 2026-12-21 §4.2): only
-    # the default size's rows take them, the rows design.yml is written from.
-    PICTURE_PARAMS = %w[heading_bg_image page_bg_image page_bg_pages page_bg_fit page_bg_opacity].freeze
-    PAGE_BACKGROUND_PARAMS = %w[page_bg_pages page_bg_fit page_bg_opacity].freeze
+    # the default size's rows take them, the rows design.yml is written from. design.yml's own keys.
+    PICTURE_PARAMS = Design::BookDesignFile::Pictures::Images::LAYOUT_KEYS
+    PAGE_BACKGROUND_PARAMS = (PICTURE_PARAMS - Design::BookDesignFile::Pictures::KEYS).freeze
 
     def document_design_params
       permitted = params.require(:document_design).permit(
@@ -112,12 +112,12 @@ module Design
         :header_left_y_offset, :header_right_y_offset,
         :footer_left_y_offset, :footer_right_y_offset,
         :show_header_footer_on_first_page,
-        :heading_bg_type, :heading_bg_color, :heading_bg_image,
+        :heading_bg_type, :heading_bg_color,
         :heading_bg_gradient_start, :heading_bg_gradient_end, :heading_bg_gradient_angle,
         :text_box_anchor_position, :text_box_grid_width, :text_box_grid_height,
         :page_bg_color, :has_document_cover, :cover_type,
         :image_opacity, :logo_width, :logo_height, :logo_position, :logo_offset,
-        :page_bg_image, :page_bg_pages, :page_bg_fit, :page_bg_opacity,
+        *PICTURE_PARAMS,
         heading_elements_attributes: [ :id, :element_type, :style_name, :position, :_destroy ]
       )
       permitted = permitted.except(*PICTURE_PARAMS) unless @paper_size.default_size?

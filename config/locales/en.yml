@@ -246,7 +246,7 @@ en:
       page_bg_fit: "Fit"
       page_bg_opacity: "Opacity"
       remove_image: "Remove the image"
-      picture_unreadable: "Not a JPEG, PNG, SVG or PDF file: Check will report it"
+      picture_unreadable: "This picture can't be read; Check reports it as an error."
       pictures_default_size_only: "Images are set on the default size's design"
 
     fields:

@@ -56,6 +56,15 @@ module ActiveSupport
     def sign_out
       CurrentDesigner.user = nil
     end
+
+    # Skips the test unless designcraft_rb and designcraft-cli are there: for the tests that lay out
+    # with the engine.
+    def designcraft_cli!
+      require "designcraft_rb"
+      DesignCraftRb::Client.find_cli
+    rescue LoadError, DesignCraftRb::CliNotFound => e
+      skip e.message
+    end
   end
 end
 
@@ -121,10 +130,11 @@ module TestPictures
   end
 
   # A picture whose cached metadata names bytes it doesn't hold (a direct upload can set any). Its
-  # (false) reference.
-  def lying_picture!(dd, key)
+  # (false) reference: a random one, or `as`'s bytes' reference.
+  def lying_picture!(dd, key, as: nil)
     blob = attach_picture!(dd, key, png_bytes(rand(300..900), 9)).blob
-    blob.update!(metadata: blob.metadata.merge("sha256" => SecureRandom.hex(32), "image_format" => "png"))
+    sha = as ? Digest::SHA256.hexdigest(as) : SecureRandom.hex(32)
+    blob.update!(metadata: blob.metadata.merge("sha256" => sha, "image_format" => "png"))
     Design::BookDesignFile::Pictures.ref(blob)
   end
 end

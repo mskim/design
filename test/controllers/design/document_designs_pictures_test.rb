@@ -78,6 +78,16 @@ class Design::DocumentDesignsPicturesTest < ActionDispatch::IntegrationTest
     assert_select "[data-picture-unreadable=page_bg_image]"
   end
 
+  test "a save that fails shows no picture it never saved: no current file, no note, no remove box" do
+    update(page_bg_image: upload("GIF89a".b, "bg.gif"), page_bg_opacity: 200)
+    assert_response :unprocessable_entity
+    refute @dd.reload.page_bg_image.attached?
+    assert_select "input[type=file][name='document_design[page_bg_image]']"
+    assert_select "p", text: I18n.t("design.properties_panel.current_image", filename: "bg.gif"), count: 0
+    assert_select "[data-picture-unreadable]", count: 0
+    assert_select "input[name='document_design[remove_page_bg_image]']", count: 0
+  end
+
   test "a legacy theme's other size shows no picture controls and ignores picture params" do
     other = @theme.paper_sizes.create!(size_name: "A4", width_mm: 210, height_mm: 297, allow_another_size: true)
     a4 = other.document_designs.find_or_create_by!(doc_type: "chapter")

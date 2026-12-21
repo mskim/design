@@ -8,13 +8,6 @@ class Design::PreviewServiceDesignCraftTest < ActiveSupport::TestCase
     @ps = @theme.paper_sizes.create!(size_name: "신국판", width_mm: 152, height_mm: 225)
   end
 
-  def designcraft_cli!
-    require "designcraft_rb"
-    DesignCraftRb::Client.find_cli
-  rescue LoadError, DesignCraftRb::CliNotFound => e
-    skip e.message
-  end
-
   def preview(doc_type, **options)
     dd = @ps.document_designs.create!(doc_type: doc_type)
     Design::PreviewService.new(dd, paper_size: @ps, live: true, **options).generate

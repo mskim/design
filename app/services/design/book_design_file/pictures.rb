@@ -6,9 +6,11 @@ module Design
     # reference, images/<sha256>.<ext>, and the image source that maps a reference back to a file.
     # The SHA-256 and the format are cached in the blob's metadata ("sha256", "image_format"):
     # Active Storage's own checksum is MD5, and a blob's bytes never change. A file that is none of
-    # the four formats caches nothing (a later engine may take more), so it is read on each call.
+    # the four formats caches "none" with the formats it was read against ("image_formats_checked"):
+    # trusted while the engine takes the same formats, read again once it takes others.
     # A picture that can't be named is Unreadable. The cache is never trusted with the shared file:
-    # a direct upload can set any metadata, so path checks the bytes against the name it copies to.
+    # a direct upload can set any metadata, so path checks the bytes against the name it copies to,
+    # and a file already copied against the blob's MD5 checksum (Active Storage verifies it on upload).
     #
     #   Pictures.refs(designs)               # => { dd => { "page_bg_image" => "images/9f…08.png" } }
     #   Pictures.of(theme).call("images/9f…08.png") # => ".../tmp/design_pictures/images/9f…08.png"
@@ -20,6 +22,8 @@ module Design
       CONTENT_TYPES = { "jpg" => "image/jpeg", "png" => "image/png", "svg" => "image/svg+xml", "pdf" => "application/pdf" }.freeze
       # The studio's file inputs: the four formats.
       ACCEPT = (CONTENT_TYPES.values + %w[.jpg .jpeg .png .svg .pdf]).join(",").freeze
+      # The formats a cached "none" was read against: the engine's, now.
+      FORMATS_CHECKED = Images::FORMATS.join(",").freeze
       # Pictures design.yml can't name: problems, [[doc_type, key, reason]], the reason
       # "unreadable" (none of the four formats) or "missing" (its file is gone).
       class Unreadable < DesignWriter::Unwritable
@@ -31,15 +35,17 @@ module Design
         end
       end
 
-      # A picture the image source can't give a file for: its reference and the reason ("missing":
-      # its file is gone; "unreadable": its bytes are not the ones the reference says). Check
-      # localizes it (once, whatever the size) and names the design that holds it.
+      # A picture the image source can't give a file for: its reference, the reason ("missing":
+      # its file is gone; "unreadable": its bytes are not the ones the reference says) and its
+      # owners, [[doc_type, key]] of the pictures that carry the reference. Check and Publish
+      # localize it (once, whatever the size), naming the designs that hold it.
       class Broken < Error
-        attr_reader :ref, :reason
+        attr_reader :ref, :reason, :owners
 
-        def initialize(message, ref:, reason:)
+        def initialize(message, ref:, reason:, owners: [])
           @ref = ref
           @reason = reason
+          @owners = owners
           super(message)
         end
       end
@@ -50,29 +56,39 @@ module Design
       # its bytes (then cached). Images::UnknownFormat, or ActiveStorage::FileNotFoundError, when
       # it can't be named.
       def ref(blob)
-        cached = "#{Images::DIR}/#{blob.metadata['sha256']}.#{blob.metadata['image_format']}"
+        metadata = blob.metadata
+        cached = "#{Images::DIR}/#{metadata['sha256']}.#{metadata['image_format']}"
         return cached if Images.reference?(cached)
+        raise Images::UnknownFormat, "not a JPEG, PNG, SVG or PDF" if known_unreadable?(metadata)
 
         sha, format = read(blob)
-        format or raise Images::UnknownFormat, "not a JPEG, PNG, SVG or PDF"
-        blob.update!(metadata: blob.metadata.merge("sha256" => sha, "image_format" => format))
+        unless format
+          blob.update!(metadata: metadata.except("sha256").merge("image_format" => "none", "image_formats_checked" => FORMATS_CHECKED))
+          raise Images::UnknownFormat, "not a JPEG, PNG, SVG or PDF"
+        end
+        blob.update!(metadata: metadata.except("image_formats_checked").merge("sha256" => sha, "image_format" => format))
         "#{Images::DIR}/#{sha}.#{format}"
       end
+
+      # Bytes read as none of the formats the engine takes now.
+      def known_unreadable?(metadata) = metadata["image_format"] == "none" && metadata["image_formats_checked"] == FORMATS_CHECKED
 
       # A file holding the picture, named by its reference (`name`, the blob's by default) under
       # tmp/design_pictures (the engine and Package.write read pictures from files): copied once,
       # through a part file renamed into place, from any storage service. Bytes that are not the
       # ones the name says (a blob whose metadata lies) never take the name: the cache is dropped,
-      # and Images::UnknownFormat. ActiveStorage::FileNotFoundError when the blob's file is gone.
+      # and Images::UnknownFormat. A file already copied is the blob's only if its MD5 is the
+      # blob's checksum; else the blob is copied (and checked) again. ActiveStorage::FileNotFoundError
+      # when the blob's file is gone.
       def path(blob, name = ref(blob))
         target = root.join(name)
-        return target.to_s if target.file?
+        return target.to_s if target.file? && blob.checksum == Digest::MD5.file(target).base64digest
 
         FileUtils.mkdir_p(target.dirname)
         part = target.dirname.join("#{target.basename}.#{SecureRandom.hex(6)}.part")
         sha, format = File.open(part, "wb") { |file| read(blob, into: file) }
         unless "#{Images::DIR}/#{sha}.#{format}" == name
-          blob.update!(metadata: blob.metadata.except("sha256", "image_format"))
+          blob.update!(metadata: blob.metadata.except("sha256", "image_format", "image_formats_checked"))
           raise Images::UnknownFormat, "#{name}: the picture's bytes are not the ones its name says"
         end
         File.rename(part, target)
@@ -97,9 +113,11 @@ module Design
       def root = Rails.root.join("tmp", "design_pictures")
 
       # { dd => { key => ref } } for the designs' attached pictures, in KEYS order. Unreadable
-      # names every picture that can't be named.
-      def refs(designs)
-        problems = []
+      # names every picture that can't be named; given `problems`, they are added to it instead,
+      # and the pictures that can be named are still returned.
+      def refs(designs, problems: nil)
+        collect = problems
+        problems ||= []
         found = designs.to_h do |dd|
           refs = KEYS.each_with_object({}) do |key, out|
             picture = dd.public_send(key)
@@ -113,9 +131,19 @@ module Design
           end
           [ dd, refs ]
         end
-        raise Unreadable, problems if problems.any?
+        raise Unreadable, problems if problems.any? && !collect
 
         found
+      end
+
+      # Why the picture can't be given a file for `ref` ("missing" or "unreadable"), or nil.
+      def fault(blob, ref)
+        path(blob, ref)
+        nil
+      rescue ActiveStorage::FileNotFoundError
+        "missing"
+      rescue Images::UnknownFormat
+        "unreadable"
       end
 
       # The image source over the designs' pictures (spec §5): a reference → its file. Every
@@ -123,18 +151,25 @@ module Design
       # picture whose file is gone, or one whose bytes are not the ones the reference says (its
       # cached reference is trusted until here, so these surface when the file is first copied).
       # The file is always checked against the reference asked for: a lying blob, its cache
-      # dropped by path, is never answered later with its real picture's file.
+      # dropped by path, is never answered later with its real picture's file. A file given once
+      # is given again without another check (a source lives for one Check or one Publish).
       def source(designs)
-        blobs = refs(designs).each_with_object({}) do |(dd, found), out|
-          found.each { |key, ref| out[ref] ||= dd.public_send(key).blob }
+        blobs = {}
+        owners = {}
+        refs(designs).each do |dd, found|
+          found.each do |key, ref|
+            blobs[ref] ||= dd.public_send(key).blob
+            (owners[ref] ||= []) << [ dd.doc_type, key ]
+          end
         end
+        given = {}
         lambda do |ref|
           blob = blobs[ref] or raise Error, "#{ref}: no such picture in the design"
-          path(blob, ref)
+          given[ref] ||= path(blob, ref)
         rescue ActiveStorage::FileNotFoundError
-          raise Broken.new("#{ref}: its file is missing", ref: ref, reason: "missing")
-        rescue Images::UnknownFormat => e
-          raise Broken.new(e.message, ref: ref, reason: "unreadable") # path's message names the reference
+          raise Broken.new("#{ref}: its file is missing", ref: ref, reason: "missing", owners: owners.fetch(ref, []))
+        rescue Images::UnknownFormat => e # path's message names the reference
+          raise Broken.new(e.message, ref: ref, reason: "unreadable", owners: owners.fetch(ref, []))
         end
       end
 

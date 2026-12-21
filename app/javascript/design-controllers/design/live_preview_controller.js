@@ -1,4 +1,5 @@
 import { Controller } from "@hotwired/stimulus"
+import { withoutFiles } from "design-controllers/design/live_preview_form"
 
 export default class extends Controller {
   static values = { previewUrl: String }
@@ -36,7 +37,7 @@ export default class extends Controller {
     try {
       const form = this.element.tagName === "FORM" ? this.element : this.element.querySelector("form")
       if (!form) return
-      const formData = new FormData(form)
+      const formData = withoutFiles(new FormData(form))
       formData.delete("_method")
       const token = formData.get("authenticity_token")
 

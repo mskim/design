@@ -46,7 +46,7 @@ module Design
       FileUtils.mkdir_p(Design.published_dir)
       linked = false
       Dir.mktmpdir(".publish-", Design.published_dir) do |tmp|
-        written = @writer.call(@theme, tmp, design, published_at)
+        written = write(tmp, design, published_at)
         @theme.with_lock do
           refuse!(t(:changed)) unless self.class.design_sha256(@theme) == sha # the rows, now
           refuse!(refusal(sha))
@@ -67,6 +67,14 @@ module Design
     private
 
     def t(key, **) = I18n.t("design.publishing.refusal.#{key}", **)
+
+    # The file, written to `dir`. A picture whose file went missing, or turned out to lie, since the
+    # check is refused with Check's own words for it.
+    def write(dir, design, published_at)
+      @writer.call(@theme, dir, design, published_at)
+    rescue BookDesignFile::Pictures::Broken => e
+      raise NotPublishable, Design::ThemeCheck.picture_errors(e).join("; ")
+    end
 
     # The draft written as Check hashed it: [design, sha]. [nil, nil] when it can't be written now
     # (a picture that can't be read, no paper size): refusal then says it changed.

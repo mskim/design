@@ -29,13 +29,14 @@ class Design::BookDesignFilePicturesTest < ActiveSupport::TestCase
     assert_equal "images/#{'0' * 64}.png", Pictures.ref(blob.reload)
   end
 
-  test "a file of none of the four formats can't be named, and is read again on each call" do
+  test "a file of none of the four formats can't be named, read once while the engine takes the same formats" do
     blob = attach_picture!(@chapter, :page_bg_image, "GIF89a not one of the four".b).blob
     assert_raises(Images::UnknownFormat) { Pictures.ref(blob) }
-    assert_nil blob.reload.metadata["image_format"] # a later engine may take more formats
+    assert_equal [ "none", Images::FORMATS.join(",") ], blob.reload.metadata.values_at("image_format", "image_formats_checked")
+    blob.service.delete(blob.key) # cached: the bytes are not read again
     assert_raises(Images::UnknownFormat) { Pictures.ref(blob.reload) }
-    blob.service.delete(blob.key) # nothing cached: the bytes are read again
-    assert_raises(ActiveStorage::FileNotFoundError) { Pictures.ref(blob.reload) }
+    blob.update!(metadata: blob.metadata.merge("image_formats_checked" => "jpg,png")) # an engine that took other formats
+    assert_raises(ActiveStorage::FileNotFoundError) { Pictures.ref(blob.reload) } # read again
   end
 
   test "the reference is read from the bytes as they stream, never the whole file at once" do
@@ -61,6 +62,20 @@ class Design::BookDesignFilePicturesTest < ActiveSupport::TestCase
     assert_equal [ nil, nil ], liar.reload.metadata.values_at("sha256", "image_format")
     assert_equal Images.ref(png_bytes(9, 9)), Pictures.ref(liar) # named again from its bytes
     assert_equal real, File.binread(Pictures.path(real_blob))
+  end
+
+  test "a blob whose metadata names a picture already copied is checked against that file, and never answered with it" do
+    real = png_bytes(7, 5)
+    real_blob = attach_picture!(@chapter, :page_bg_image, real).blob
+    target = Pictures.path(real_blob)
+    other = @ps.document_designs.create!(doc_type: "title_page")
+    ref = lying_picture!(other, :page_bg_image, as: real)
+    liar = other.page_bg_image.blob
+
+    assert_equal Images.ref(real), ref
+    assert_raises(Images::UnknownFormat) { Pictures.path(liar, ref) }
+    assert_equal real, File.binread(target)
+    assert_equal [ nil, nil ], liar.reload.metadata.values_at("sha256", "image_format")
   end
 
   test "the picture's file is named by its reference and holds its bytes" do
@@ -97,6 +112,15 @@ class Design::BookDesignFilePicturesTest < ActiveSupport::TestCase
     assert_match "chapter.page_bg_image", error.message
   end
 
+  test "refs with problems: collects what can't be named, and names the rest" do
+    attach_picture!(@chapter, :page_bg_image, "not a picture".b)
+    heading = attach_picture!(@chapter, :heading_bg_image, svg_bytes)
+    problems = []
+    refs = Pictures.refs([ @chapter ], problems: problems)
+    assert_equal [ [ "chapter", "page_bg_image", "unreadable" ] ], problems
+    assert_equal({ "heading_bg_image" => Pictures.ref(heading.blob) }, refs[@chapter])
+  end
+
   test "the image source maps a reference to its file; any other reference is an Error" do
     bytes = png_bytes(8, 6)
     attach_picture!(@chapter, :page_bg_image, bytes)
@@ -113,6 +137,13 @@ class Design::BookDesignFilePicturesTest < ActiveSupport::TestCase
       assert_equal "#{missing}: its file is missing", assert_raises(Design::BookDesignFile::Error) { source.call(missing) }.message
       assert_match(/\A#{Regexp.escape(lying)}: /, assert_raises(Design::BookDesignFile::Error) { source.call(lying) }.message)
     end
+  end
+
+  test "a broken picture names the designs that hold it" do
+    missing = missing_picture!(@chapter, :page_bg_image)
+    error = assert_raises(Pictures::Broken) { Pictures.of(@theme).call(missing) }
+    assert_equal [ [ "chapter", "page_bg_image" ] ], error.owners
+    assert_equal "missing", error.reason
   end
 
   test "picture_path: the picture's file; nil for none, or for one that can't be read" do
