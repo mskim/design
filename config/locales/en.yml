@@ -154,6 +154,12 @@ en:
       photo_fit:
         cover: "Cover (crop to fill)"
         contain: "Contain (fit whole)"
+      page_bg_pages:
+        opening: "Opening page only"
+        every: "Every page"
+      page_bg_fit:
+        fill: "Fill"
+        fit: "Fit"
       bg_type:
         color: "Color"
         image: "Image"
@@ -235,6 +241,13 @@ en:
       footer_left: "Footer Left"
       footer_right: "Footer Right"
       current_image: "Current: %{filename}"
+      page_picture: "Full-page background image"
+      page_bg_pages: "Pages"
+      page_bg_fit: "Fit"
+      page_bg_opacity: "Opacity"
+      remove_image: "Remove the image"
+      picture_unreadable: "Not a JPEG, PNG, SVG or PDF file: Check will report it"
+      pictures_default_size_only: "Images are set on the default size's design"
 
     fields:
       identity: "Identity"

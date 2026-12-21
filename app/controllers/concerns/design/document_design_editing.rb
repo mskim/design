@@ -81,9 +81,10 @@ module Design
     def build_preview_design
       dd = @document_design.dup
       dd.id = @document_design.id
-      permitted = document_design_params
+      permitted = document_design_params.except(*Design::BookDesignFile::Pictures::KEYS) # a live copy uploads nothing
       he_attrs = permitted.delete(:heading_elements_attributes)
       dd.assign_attributes(permitted)
+      share_saved_pictures(dd)
       elements = if he_attrs.present?
         he_attrs.values.reject { |h| h["_destroy"] == "1" }.map do |attrs|
           Design::HeadingElement.new(attrs.except("id", "_destroy"))
@@ -96,8 +97,13 @@ module Design
       dd
     end
 
+    # Pictures, and how a page background shows, are the whole design's (spec 2026-12-21 §4.2): only
+    # the default size's rows take them, the rows design.yml is written from.
+    PICTURE_PARAMS = %w[heading_bg_image page_bg_image page_bg_pages page_bg_fit page_bg_opacity].freeze
+    PAGE_BACKGROUND_PARAMS = %w[page_bg_pages page_bg_fit page_bg_opacity].freeze
+
     def document_design_params
-      params.require(:document_design).permit(
+      permitted = params.require(:document_design).permit(
         :heading_height_in_lines, :heading_v_align,
         :toc_v_align,
         :has_header, :has_footer,
@@ -111,8 +117,31 @@ module Design
         :text_box_anchor_position, :text_box_grid_width, :text_box_grid_height,
         :page_bg_color, :has_document_cover, :cover_type,
         :image_opacity, :logo_width, :logo_height, :logo_position, :logo_offset,
+        :page_bg_image, :page_bg_pages, :page_bg_fit, :page_bg_opacity,
         heading_elements_attributes: [ :id, :element_type, :style_name, :position, :_destroy ]
       )
+      permitted = permitted.except(*PICTURE_PARAMS) unless @paper_size.default_size?
+      permitted = permitted.except(*PAGE_BACKGROUND_PARAMS) unless Design::DocumentDesign.page_background_columns?
+      permitted
+    end
+
+    # The pictures whose remove box is ticked, unless the same save brings a new one.
+    def picture_removals
+      return [] unless @paper_size.default_size?
+
+      Design::BookDesignFile::Pictures::KEYS.select do |key|
+        params.dig(:document_design, "remove_#{key}") == "1" && params.dig(:document_design, key).blank?
+      end
+    end
+
+    # The live copy shows the saved pictures (a new upload shows once saved), less any whose remove
+    # box is ticked. In memory only, like its heading elements.
+    def share_saved_pictures(dd)
+      removed = picture_removals
+      Design::BookDesignFile::Pictures::KEYS.each do |key|
+        saved = removed.include?(key) ? nil : @document_design.public_send(:"#{key}_attachment")
+        dd.association(:"#{key}_attachment").target = saved
+      end
     end
   end
 end

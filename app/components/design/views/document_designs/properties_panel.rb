@@ -119,6 +119,7 @@ module Design
             render_object_section
             render_cover_text_box_section if COVER_TEXT_BOX_TYPES.include?(@document_design.doc_type)
             render_page_bg_section
+            render_page_picture_section if page_picture?
             render_document_cover_section
             render_image_opacity_section if Design::DocumentDesign::COVER_PANEL_TYPES.include?(@document_design.doc_type)
             render_logo_section if @document_design.doc_type == "front_page"
@@ -369,6 +370,51 @@ module Design
           end
         end
 
+        # The page type's full-page background picture (spec 2026-12-21 §6), except on cover pieces.
+        def page_picture? = !Design::DocumentDesign::PAGE_BACKGROUND_EXCLUDED.include?(@document_design.doc_type)
+
+        def render_page_picture_section
+          group_box("fill", I18n.t("design.properties_panel.page_picture")) do
+            picture_field(:page_bg_image)
+            if pictures_here? && Design::DocumentDesign.page_background_columns?
+              div(class: "mt-2") do
+                rows do
+                  select_field(I18n.t("design.properties_panel.page_bg_pages"), :page_bg_pages, Design::DocumentDesign::PAGE_BG_PAGES, i18n_scope: "page_bg_pages")
+                  select_field(I18n.t("design.properties_panel.page_bg_fit"), :page_bg_fit, Design::DocumentDesign::PAGE_BG_FITS, i18n_scope: "page_bg_fit")
+                  number_field(I18n.t("design.properties_panel.page_bg_opacity"), :page_bg_opacity, unit: :percent, min: 0, max: 100)
+                end
+              end
+            end
+          end
+        end
+
+        # Pictures are the whole design's (spec 2026-12-21 §4.2): set on the default size's rows,
+        # the ones design.yml is written from. A legacy theme's other size says where to set them.
+        def pictures_here? = @paper_size.default_size?
+
+        # A picture's upload (the four formats), its current file, a note when it can't be read
+        # (Check reports it) and a box to remove it.
+        def picture_field(key)
+          unless pictures_here?
+            p(class: "text-xs text-slate-500", data: { pictures_default_size: true }) { I18n.t("design.properties_panel.pictures_default_size_only") }
+            return
+          end
+
+          input(type: "file", name: "document_design[#{key}]", accept: Design::BookDesignFile::Pictures::ACCEPT,
+                class: "w-full text-xs", **disabled_attr)
+          picture = @document_design.public_send(key)
+          return unless picture.attached?
+
+          p(class: "text-xs text-slate-500 mt-1") { I18n.t("design.properties_panel.current_image", filename: picture.filename) }
+          unless @document_design.picture_path(key)
+            p(class: "text-xs text-red-600 mt-1", data: { picture_unreadable: key.to_s }) { I18n.t("design.properties_panel.picture_unreadable") }
+          end
+          label(class: "flex items-center gap-2 text-xs text-slate-600 mt-1") do
+            input(type: "checkbox", name: "document_design[remove_#{key}]", value: "1", **disabled_attr)
+            plain I18n.t("design.properties_panel.remove_image")
+          end
+        end
+
         def heading_background_section
           current = @document_design.heading_bg_type || "color"
           group_box("bold", I18n.t("design.properties_panel.heading_background")) do
@@ -396,11 +442,7 @@ module Design
             div(class: current == "image" ? "" : "hidden",
                 data: { "design--heading-bg-target": "imageFields" }) do
               label(class: "block text-xs font-medium mb-1 text-slate-600") { I18n.t("design.properties_panel.image") }
-              input(type: "file", name: "document_design[heading_bg_image]", accept: "image/*",
-                    class: "w-full text-xs", **disabled_attr)
-              if @document_design.heading_bg_image.attached?
-                p(class: "text-xs text-slate-500 mt-1") { I18n.t("design.properties_panel.current_image", filename: @document_design.heading_bg_image.filename) }
-              end
+              picture_field(:heading_bg_image)
             end
             div(class: current == "gradient" ? "" : "hidden",
                 data: { "design--heading-bg-target": "gradientFields" }) do
