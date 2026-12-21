@@ -5,17 +5,18 @@ module Design
     # with their heading elements and styles, its table styles. Loader writes an imported design
     # with it; BookDesignFile.fill! a book's working copy (book_write, stage 2). images: the image
     # source (ref → a file's path) or {ref => bytes} for the pictures the designs name (spec
-    # 2026-12-21 §5); nil when they name none.
+    # 2026-12-21 §5); nil when they name none. pictures: false attaches none and reads none.
     class RowWriter
       # Never applied from a file: ids, ownership, timestamps.
       SKIPPED = %w[id created_at updated_at theme_id paper_size_id document_design_id styleable_type styleable_id
                    user_id book_id source_theme_id imported_at source_file].freeze
 
-      def initialize(theme, attributes, page_size_mm:, images: nil)
+      def initialize(theme, attributes, page_size_mm:, images: nil, pictures: true)
         @theme = theme
         @attributes = attributes
         @page_size_mm = page_size_mm
         @images = images
+        @pictures = pictures
       end
 
       # The rows written; the paper size.
@@ -46,7 +47,7 @@ module Design
         design.paragraph_styles.where.not(name: styles.map { it["name"] }).delete_all
         Array(source["heading_elements"]).each { design.heading_elements.create!(row(Design::HeadingElement, it)) }
         styles.each { design.upsert_paragraph_style!(it["name"], row(Design::ParagraphStyle, it).symbolize_keys) }
-        attach_pictures(design, source)
+        attach_pictures(design, source) if @pictures
       end
 
       # Each picture the layout names, attached as a fresh blob of the image source's bytes: never a

@@ -41,8 +41,10 @@ module Design
     # column's default. A published theme is refused; a failed fill changes nothing, the theme
     # object included. images: the design's image source (ref → a file's path) or {ref => bytes}:
     # each picture is attached as a blob of its own (spec 2026-12-21 §5); a design that names a
-    # picture with none raises Error.
-    def fill!(theme, design, images: nil)
+    # picture with none raises Error. pictures: false writes the rows and attaches no picture,
+    # reading none (images is ignored): book_write's baseline (spec 2026-12-21 2b §4.2) takes the
+    # references from the resolved design instead.
+    def fill!(theme, design, images: nil, pictures: true)
       raise Error, "#{theme.name} (#{theme.locale}) is published; a published design never changes" if theme.published?
 
       reader = DesignReader.new(design)
@@ -53,7 +55,7 @@ module Design
         theme.base_paragraph_styles.destroy_all
         theme.table_styles.destroy_all
         theme.update!(fields.merge("kind" => design.kind, "size_overrides" => {}))
-        RowWriter.new(theme, attributes, page_size_mm: reader.page_size_mm, images: images).write!
+        RowWriter.new(theme, attributes, page_size_mm: reader.page_size_mm, images: images, pictures: pictures).write!
       end
       theme.reload
     rescue StandardError
