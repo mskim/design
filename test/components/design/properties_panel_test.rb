@@ -379,6 +379,38 @@ class Design::PropertiesPanelTest < ActiveSupport::TestCase
     refute_includes html, "logo_offset"
   end
 
+  # designcraft_rb's Cover#spine_logo always centres the spine's logo at its foot and never reads
+  # the logo style: the spine shows only the box.
+  test "the spine's logo section has only the box; the front page keeps alignment and spacing" do
+    @dd = @ps.document_designs.create!(doc_type: "seneca")
+    html = render_panel(tab: "layout")
+    assert_includes html, %(name="document_design[logo_width]")
+    assert_includes html, %(name="document_design[logo_height]")
+    refute_includes html, "logo_style["
+
+    @dd = @ps.document_designs.create!(doc_type: "front_page")
+    html = render_panel(tab: "layout")
+    %w[text_align space_before space_after].each { assert_includes html, %(name="logo_style[#{it}]") }
+  end
+
+  test "the typography tab has no logo row: the logo section owns the logo style" do
+    @dd = @ps.document_designs.create!(doc_type: "inside_cover")
+    @dd.set_style_fields!("logo", "space_before" => "6")
+    html = render_panel(tab: "typography")
+    refute_includes html, %(data-style-row="logo")
+    assert_includes html, %(data-style-row="publisher")
+  end
+
+  # LogoSpot passes justify as left: an imported file's justify shows as left, so a Save keeps it.
+  test "a stored justify logo alignment selects left" do
+    @dd = @ps.document_designs.create!(doc_type: "inside_cover")
+    @dd.paragraph_styles.create!(name: "logo", text_align: "justify")
+    html = render_panel(tab: "layout")
+    select = html[%r{<select name="logo_style\[text_align\]".*?</select>}m]
+    assert_match(/<option value="left" selected>/, select)
+    refute_match(/<option value="" selected>/, select)
+  end
+
   private
 
   # Build and render the panel, stubbing out the URL helpers that need a request context.

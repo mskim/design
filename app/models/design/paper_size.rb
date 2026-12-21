@@ -68,8 +68,20 @@ module Design
     def binding_margin_pt = binding_margin_mm * MM2PT
 
     # The theme's default size: its rows are the design's (DesignWriter), pictures included. An
-    # unsaved paper size (a derived size's, materialized) never is.
-    def default_size? = persisted? && theme.default_paper_size&.id == id
+    # unsaved paper size (a derived size's, materialized) never is. Asked once per saved record (a
+    # panel asks per picture); the default changes only when the theme's first size is removed, so a
+    # record that outlives that is reloaded (reload asks again). An unsaved answer is never kept.
+    def default_size?
+      return false unless persisted?
+      return @default_size if defined?(@default_size)
+
+      @default_size = theme.default_paper_size&.id == id
+    end
+
+    def reload(...)
+      remove_instance_variable(:@default_size) if defined?(@default_size)
+      super
+    end
 
     def content_height_pt
       height_pt - top_margin_pt - bottom_margin_pt

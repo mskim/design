@@ -144,29 +144,45 @@ module Design
       end
     end
 
+    # The tabs form's Save: the layout, the pictures whose remove box is ticked and the logo style,
+    # all or none. The removed pictures' blobs (to purge once committed), or nil when the design is
+    # invalid or the logo style can't be saved.
+    def save_document_design
+      removals = picture_removals
+      @document_design.transaction do
+        raise ActiveRecord::Rollback unless @document_design.update(document_design_params)
+
+        removed = removals.map { detach_picture(it) }
+        @document_design.touch if removed.any?
+        save_logo_style
+        removed
+      end
+    rescue ActiveRecord::RecordInvalid
+      nil
+    end
+
+    # Takes the picture off and gives back its blob: purging it is for after the commit (a copy of
+    # the theme may share it; ActiveStorage keeps a blob while any attachment uses it).
+    def detach_picture(key)
+      picture = @document_design.public_send(key)
+      picture.blob.tap { picture.detach }
+    end
+
     LOGO_STYLE_FIELDS = %w[text_align space_before space_after].freeze
 
     # The logo section's alignment and spacing: the page type's `logo` style (Design::LogoSpot),
-    # on every size, a blank value back to inherit. Only where the page type has a logo spot.
+    # on every size, a blank value back to inherit. Only where the page type's logo reads it.
     def save_logo_style
-      return unless Design::LogoSpot::DOC_TYPES.include?(@document_design.doc_type) && params[:logo_style].present?
+      return unless Design::LogoSpot::STYLED_DOC_TYPES.include?(@document_design.doc_type)
+      return unless params[:logo_style].is_a?(ActionController::Parameters)
 
-      values = params.require(:logo_style).permit(*LOGO_STYLE_FIELDS).to_h
+      values = params[:logo_style].permit(*LOGO_STYLE_FIELDS).to_h
       values["text_align"] = nil if values.key?("text_align") && !Design::LogoSpot::ALIGNS.include?(values["text_align"])
       return if values.values.all?(&:blank?) && !@document_design.paragraph_styles.exists?(name: "logo")
 
       @document_design.set_style_fields!("logo", values)
-      drop_empty_logo_style
-    end
-
-    # A Save that blanks every field must not leave a `logo` row with nothing set: DesignWriter
-    # would write `logo: {}` and change design_sha256 for a change that does nothing. The `logo`
-    # style has no parent, so the model keeps its emptied rows; they go here, on every size.
-    def drop_empty_logo_style
-      @document_design.same_doc_type_designs.find_each do |dd|
-        row = dd.paragraph_styles.find_by(name: "logo")
-        row.destroy! if row && Design::ParagraphStyle::STYLE_FIELDS.all? { row[it].nil? }
-      end
+      # A Save that blanks every field leaves no `logo` row with nothing set (it has no parent).
+      @document_design.drop_empty_style!("logo")
     end
   end
 end

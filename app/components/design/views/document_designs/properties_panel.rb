@@ -134,18 +134,21 @@ module Design
           end
         end
 
-        # Where the book's logo goes (spec 2026-12-21 §4.2, Design::LogoSpot): its box in mm, and the
-        # page type's `logo` style (alignment, spacing), saved as that style's fields.
+        # Where the book's logo goes (spec 2026-12-21 §4.2, Design::LogoSpot): its box in mm, and,
+        # but on the spine (always centred at its foot), the page type's `logo` style (alignment,
+        # spacing), saved as that style's fields.
         def render_logo_section
           group_box("space", I18n.t("design.properties_panel.logo")) do
             rows do
               number_field(I18n.t("design.properties_panel.logo_width"), :logo_width, step: "0.1", unit: :mm, placeholder: Design::LogoSpot::DEFAULT_MM)
               number_field(I18n.t("design.properties_panel.logo_height"), :logo_height, step: "0.1", unit: :mm, placeholder: Design::LogoSpot::DEFAULT_MM)
             end
-            rows do
-              logo_align_field
-              logo_space_field(:space_before)
-              logo_space_field(:space_after)
+            if Design::LogoSpot::STYLED_DOC_TYPES.include?(@document_design.doc_type)
+              rows do
+                logo_align_field
+                logo_space_field(:space_before)
+                logo_space_field(:space_after)
+              end
             end
           end
         end
@@ -157,6 +160,7 @@ module Design
           field_row(I18n.t("design.properties_panel.logo_align")) do
             select(name: "logo_style[text_align]", class: CONTROL, **disabled_attr) do
               current = logo_style&.text_align.to_s
+              current = "left" if current == "justify" # as LogoSpot places it: a Save keeps it
               option(value: "", selected: current.empty?) { I18n.t("design.properties_panel.logo_align_default") }
               Design::LogoSpot::ALIGNS.each do |align|
                 option(value: align, selected: align == current) { I18n.t("design.options.text_align.#{align}") }
@@ -262,7 +266,8 @@ module Design
 
         def render_typography_tab
           style_order = %w[title subtitle author publisher h2 h3 h4 h5 h6 body]
-          own_by_name = @document_design.paragraph_styles.index_by(&:name)
+          # The `logo` style is the logo section's (render_logo_section): no row here.
+          own_by_name = @document_design.paragraph_styles.reject { it.name == "logo" }.index_by(&:name)
           # Scope the list to the styles this doc_type actually uses (e.g. a TOC
           # doesn't show wing_*/cover_*/seneca_*). Always keep styles that already
           # have a row on this doc type so existing edits stay visible.

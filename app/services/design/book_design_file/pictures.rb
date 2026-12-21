@@ -11,6 +11,7 @@ module Design
     # A picture that can't be named is Unreadable. The cache is never trusted with the shared file:
     # a direct upload can set any metadata, so path checks the bytes against the name it copies to,
     # and a file already copied against the blob's MD5 checksum (Active Storage verifies it on upload).
+    # "Picture" here is the spec's "image"; `images:` (Pictures.source, Pictures.of) is its image source.
     #
     #   Pictures.refs(designs)               # => { dd => { "page_bg_image" => "images/9f…08.png" } }
     #   Pictures.of(theme).call("images/9f…08.png") # => ".../tmp/design_pictures/images/9f…08.png"
@@ -147,9 +148,10 @@ module Design
       end
 
       # The image source over the designs' pictures (spec §5): a reference → its file. Every
-      # failure is a BookDesignFile::Error (a Broken, but for an unknown reference) naming the reference: one the designs don't have, a
-      # picture whose file is gone, or one whose bytes are not the ones the reference says (its
-      # cached reference is trusted until here, so these surface when the file is first copied).
+      # failure is a BookDesignFile::Error naming the reference: a plain Error for one the designs
+      # don't have; a Broken for a picture whose file is gone, or one whose bytes are not the ones
+      # the reference says (its cached reference is trusted until here, so these surface when the
+      # file is first copied).
       # The file is always checked against the reference asked for: a lying blob, its cache
       # dropped by path, is never answered later with its real picture's file. A file given once
       # is given again without another check (a source lives for one Check or one Publish).
@@ -180,6 +182,18 @@ module Design
         format = File.extname(ref).delete_prefix(".")
         { io: StringIO.new(bytes), filename: File.basename(ref), content_type: CONTENT_TYPES.fetch(format), identify: false,
           metadata: { "sha256" => File.basename(ref, ".*"), "image_format" => format } }
+      end
+
+      # Gives `to` (a copy of `from`, saved) each of `from`'s pictures, sharing the blob: dup skips
+      # attachments, and Active Storage keeps a blob while any attachment uses it, so `from` can
+      # still be destroyed. ActiveRecord::RecordInvalid when `to` can't take one.
+      def share!(from, to)
+        KEYS.each do |key|
+          picture = from.public_send(key)
+          next unless picture.attached?
+
+          to.public_send(key).attach(picture.blob) or raise ActiveRecord::RecordInvalid, to
+        end
       end
 
       # The draft's image source: its default size's designs, the rows design.yml is written from.

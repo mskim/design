@@ -102,4 +102,32 @@ class Design::LogoSpotTest < ActiveSupport::TestCase
     @inside.paragraph_styles.find_by!(name: "publisher").update_column(:text_align, "middle")
     assert_equal "center", Design::LogoSpot.for(@inside.reload).align
   end
+
+  # Images plan C: book_write gives the book's logo file; the box, alignment and spacing are the same.
+  test "with a path, the inside cover's unit logo is the file, no placeholder" do
+    @inside.update!(logo_width: 30, logo_height: 12)
+    @inside.set_style_fields!("logo", "text_align" => "right", "space_before" => "3")
+    spot = Design::LogoSpot.for(@inside.reload)
+    placeholder = spot.unit_logo
+    real = spot.unit_logo(path: "/books/1/logo.png")
+    assert_equal true, placeholder["placeholder"]
+    refute real.key?("placeholder")
+    assert_equal "/books/1/logo.png", real["path"]
+    assert_equal placeholder.except("placeholder"), real.except("path")
+    assert_empty DesignCraftRb::UnitSpec.logo_problems(real)
+  end
+
+  test "with a path, the cover's logo block is the file, no placeholder; its style is the same" do
+    front = @ps.document_designs.create!(doc_type: "front_page", logo_width: 25)
+    spot = Design::LogoSpot.for(front)
+    cover = ->(**opts) { DesignCraftRb::UnitRows.new.tap { spot.add_to_cover(it, **opts) }.rows }
+    placeholder = cover.call
+    real = cover.call(path: "/books/1/logo.png")
+    meta = ->(rows) { JSON.parse(rows["paragraphs"].find { it["block_type"] == "logo" }["metadata"]) }
+    assert_equal true, meta.(placeholder)["placeholder"]
+    refute meta.(real).key?("placeholder")
+    assert_equal "/books/1/logo.png", meta.(real)["path"]
+    assert_equal meta.(placeholder).except("placeholder"), meta.(real).except("path")
+    assert_equal placeholder["paragraph_styles"], real["paragraph_styles"]
+  end
 end

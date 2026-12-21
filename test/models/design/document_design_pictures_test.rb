@@ -60,4 +60,24 @@ class Design::DocumentDesignPicturesTest < ActiveSupport::TestCase
     refute other.default_size?
     refute Design::Theme.new.paper_sizes.build(width_mm: 152, height_mm: 225).default_size?, "a derived size's unsaved paper size is not the default"
   end
+
+  test "default_size? is asked once; an unsaved size is asked again once saved, and a reload asks again" do
+    assert @ps.default_size?
+    asked = 0
+    counting = ->(*) { asked += 1 } # the query cache's answers too
+    ActiveSupport::Notifications.subscribed(counting, "sql.active_record") { assert @ps.default_size? }
+    assert_equal 0, asked
+
+    theme = Design::Theme.create!(name: "Fresh #{SecureRandom.hex(3)}", locale: "ko")
+    fresh = theme.paper_sizes.build(size_name: "신국판", width_mm: 152, height_mm: 225)
+    refute fresh.default_size?
+    fresh.save!
+    assert fresh.default_size?, "the answer for an unsaved size is not kept"
+
+    other = @theme.paper_sizes.create!(size_name: "A4", width_mm: 210, height_mm: 297, allow_another_size: true)
+    refute other.default_size?
+    away = Design::Theme.create!(name: "Away #{SecureRandom.hex(3)}", locale: "ko")
+    Design::PaperSize.where(id: @ps.id).update_all(theme_id: away.id) # the default size leaves the theme
+    assert other.reload.default_size?, "a reload asks again"
+  end
 end

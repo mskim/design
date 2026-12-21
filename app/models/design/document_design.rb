@@ -113,7 +113,8 @@ module Design
     def page_background_settings
       return PAGE_BACKGROUND_DEFAULTS unless has_attribute?(:page_bg_pages)
 
-      { pages: page_bg_pages || "opening", fit: page_bg_fit || "fill", opacity: page_bg_opacity || 100 }
+      own = { pages: page_bg_pages, fit: page_bg_fit, opacity: page_bg_opacity }
+      PAGE_BACKGROUND_DEFAULTS.merge(own.compact)
     end
 
     # The file of the picture `key` (heading_bg_image or page_bg_image) for the engine: nil when
@@ -652,6 +653,16 @@ module Design
     end
 
     def style_has_parent?(name) = parent_values(name).values.any? { |v| !v.nil? }
+
+    # Delete the rows `name` with nothing set, on every size of this doc type. For a style with no
+    # parent (the logo's): clear_style_fields! keeps such a row, and DesignWriter would write it as
+    # `name: {}`, changing design_sha256 for a change that does nothing.
+    def drop_empty_style!(name)
+      same_doc_type_designs.find_each do |dd|
+        row = dd.paragraph_styles.find_by(name: name)
+        row.destroy! if row && ParagraphStyle::STYLE_FIELDS.all? { row[it].nil? }
+      end
+    end
 
     protected
 

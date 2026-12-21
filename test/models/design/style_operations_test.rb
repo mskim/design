@@ -493,6 +493,18 @@ class Design::StyleOperationsTest < ActiveSupport::TestCase
     ps.document_designs.find_by(doc_type: doc_type) || ps.document_designs.create!(doc_type: doc_type)
   end
 
+  test "drop_empty_style! removes the style's rows with nothing set on every size, and keeps the others" do
+    @chapters.each { it.paragraph_styles.create!(name: "zz_logo") }
+    @forewords.first.paragraph_styles.create!(name: "zz_logo")
+    @forewords.last.paragraph_styles.create!(name: "zz_logo", space_before: 3)
+
+    @foreword.drop_empty_style!("zz_logo")
+
+    assert_nil row_of(@forewords.first, "zz_logo")
+    assert row_of(@forewords.last, "zz_logo"), "a row with a field set stays"
+    @chapters.each { |dd| assert row_of(dd, "zz_logo"), "another doc type's rows are untouched" }
+  end
+
   def row_of(dd, name) = dd.paragraph_styles.find_by(name: name)
 
   def fingerprint(dd) = Design::PreviewService.new(dd.reload).send(:cache_fingerprint)

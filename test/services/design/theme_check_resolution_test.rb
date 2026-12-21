@@ -67,6 +67,16 @@ class Design::ThemeCheckResolutionTest < ActiveSupport::TestCase
     assert_empty Resolution.warnings(materializers)
   end
 
+  # Only the page types designcraft_rb lays out as a Chapter draw the band: a page type it gains
+  # later is not measured until it is known to draw one.
+  test "a heading image on an unknown page type is never measured" do
+    @chapter.update!(heading_bg_type: "image")
+    attach_picture!(@chapter, :heading_bg_image, png_bytes(100, 100, header_only: true))
+    found = materializer
+    found.document_design("chapter").define_singleton_method(:doc_type) { "epigraph" }
+    assert_empty Resolution.warnings({ "210x297" => found })
+  end
+
   test "the lowest dpi across the sizes given is warned, once, with its size" do
     attach_picture!(@chapter, :page_bg_image, png_bytes(1000, 1500, header_only: true)) # 189 dpi at 128x188, 117 at A4
     a4 = materializer

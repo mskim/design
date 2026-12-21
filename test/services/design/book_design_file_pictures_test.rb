@@ -161,4 +161,26 @@ class Design::BookDesignFilePicturesTest < ActiveSupport::TestCase
     assert_operator writer::Unwritable, :<, ArgumentError
     assert_operator Pictures::Unreadable, :<, writer::Unwritable
   end
+
+  test "share! gives the copy both pictures' blobs" do
+    attach_picture!(@chapter, :heading_bg_image, png_bytes(4, 4))
+    attach_picture!(@chapter, :page_bg_image, svg_bytes)
+    copy = @ps.document_designs.create!(doc_type: "foreword")
+    Pictures.share!(@chapter, copy)
+    copy.reload
+    assert_equal @chapter.heading_bg_image.blob, copy.heading_bg_image.blob
+    assert_equal @chapter.page_bg_image.blob, copy.page_bg_image.blob
+  end
+
+  test "share! with no pictures attaches none" do
+    copy = @ps.document_designs.create!(doc_type: "foreword")
+    Pictures.share!(@chapter, copy)
+    Pictures::KEYS.each { refute copy.reload.public_send(it).attached? }
+  end
+
+  test "share! raises when the copy can't take a picture" do
+    attach_picture!(@chapter, :page_bg_image, png_bytes(4, 4))
+    cover = @ps.document_designs.create!(doc_type: "front_page") # a cover piece takes no page background
+    assert_raises(ActiveRecord::RecordInvalid) { Pictures.share!(@chapter, cover) }
+  end
 end

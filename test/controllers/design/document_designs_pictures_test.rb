@@ -71,6 +71,26 @@ class Design::DocumentDesignsPicturesTest < ActionDispatch::IntegrationTest
     assert_equal png_bytes(4, 4), @dd.heading_bg_image.download
   end
 
+  # The layout, a removed picture and the logo style are saved together: a logo style that can't be
+  # saved leaves the layout as it was and the picture kept (its blob is purged only after commit).
+  test "a logo style that can't be saved rolls the save back, and nothing is purged" do
+    inside = @ps.document_designs.create!(doc_type: "inside_cover")
+    attach_picture!(inside, :page_bg_image, png_bytes(8, 6))
+    Design::DocumentDesign.alias_method :__real_set_style_fields!, :set_style_fields!
+    Design::DocumentDesign.define_method(:set_style_fields!) { |*| raise ActiveRecord::RecordInvalid, Design::ParagraphStyle.new }
+    assert_no_enqueued_jobs(only: ActiveStorage::PurgeJob) do
+      patch design.theme_paper_size_document_design_path(@theme, @ps, inside),
+            params: { document_design: { logo_width: 30, remove_page_bg_image: "1" }, logo_style: { text_align: "right" } }
+    end
+    assert_response :unprocessable_entity
+    inside.reload
+    assert_nil inside.logo_width
+    assert inside.page_bg_image.attached?
+  ensure
+    Design::DocumentDesign.alias_method :set_style_fields!, :__real_set_style_fields!
+    Design::DocumentDesign.remove_method :__real_set_style_fields!
+  end
+
   test "a file that is none of the four formats is kept, and the panel says Check will report it" do
     update(page_bg_image: upload("GIF89a".b, "bg.gif"))
     assert @dd.reload.page_bg_image.attached?

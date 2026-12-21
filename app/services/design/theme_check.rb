@@ -89,7 +89,7 @@ module Design
     rescue BookDesignFile::Pictures::Unreadable => e
       # Spec 2026-12-21 §6: a picture Check can't read, or none of the four formats, is an error;
       # the pictures that can be named are checked too, so one run reports every picture problem.
-      e.problems.each { |doc_type, key, reason| @errors << picture_error(doc_type, key, reason) }
+      report_pictures(e.problems)
       pictures_broken?
       nil
     rescue BookDesignFile::DesignWriter::Unwritable => e
@@ -98,6 +98,11 @@ module Design
     end
 
     def picture_error(...) = self.class.picture_error(...)
+
+    # Pictures that can't be named ([[doc_type, key, reason]]), each an error.
+    def report_pictures(problems)
+      problems.each { |doc_type, key, reason| @errors << picture_error(doc_type, key, reason) }
+    end
 
     # The book types are validated only when they change: a size changed (or imported, or
     # copied) under them can leave some that misfit the page.
@@ -140,7 +145,7 @@ module Design
       nil
     rescue BookDesignFile::Pictures::Unreadable => e
       # Only a race too: a picture that turned unnameable after owners named it.
-      e.problems.each { |doc_type, key, reason| @errors << picture_error(doc_type, key, reason) }
+      report_pictures(e.problems)
       nil
     rescue BD::Error, BookDesignFile::Error, BookDesignFile::DesignWriter::Unwritable => e
       @errors << "#{size}: #{e.message}"
@@ -166,7 +171,7 @@ module Design
       @owners ||= begin
         problems = []
         found = BookDesignFile::Pictures.refs(designs, problems: problems)
-        problems.each { |doc_type, key, reason| @errors << picture_error(doc_type, key, reason) }
+        report_pictures(problems)
         found.flat_map { |dd, refs| refs.map { |key, ref| [ ref, dd, key ] } }
       end
     end

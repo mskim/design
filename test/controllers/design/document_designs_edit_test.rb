@@ -146,9 +146,12 @@ class Design::DocumentDesignsEditTest < ActionDispatch::IntegrationTest
       get design.edit_theme_paper_size_document_design_path(@theme, @ps, @ps.document_designs.create!(doc_type: type))
       assert_response :success
       assert_select "[name='document_design[logo_width]'][placeholder='20']", 1, type
-      assert_select "select[name='logo_style[text_align]'] option[value='']", 1, type
-      assert_select "[name='logo_style[space_before]']", 1, type
-      assert_select "[name='logo_style[space_after]']", 1, type
+      assert_select "[name='document_design[logo_height]'][placeholder='20']", 1, type
+      # The spine's logo is always centred at its foot (designcraft_rb Cover#spine_logo): the box only.
+      styled = type == "seneca" ? 0 : 1
+      assert_select "select[name='logo_style[text_align]'] option[value='']", styled, type
+      assert_select "[name='logo_style[space_before]']", styled, type
+      assert_select "[name='logo_style[space_after]']", styled, type
       assert_select "[name='document_design[logo_position]'], [name='document_design[logo_offset]']", 0, type
     end
 
@@ -179,6 +182,24 @@ class Design::DocumentDesignsEditTest < ActionDispatch::IntegrationTest
           params: { document_design: { heading_height_in_lines: 5 }, logo_style: { text_align: "right" } }
     assert_response :redirect
     assert_nil @dd.reload.paragraph_styles.find_by(name: "logo")
+  end
+
+  test "the spine's logo style params are ignored" do
+    spine = @ps.document_designs.create!(doc_type: "seneca")
+    patch design.theme_paper_size_document_design_path(@theme, @ps, spine),
+          params: { document_design: { logo_width: 12 }, logo_style: { text_align: "right", space_before: "4" } }
+    assert_response :redirect
+    assert_in_delta 12.0, spine.reload.logo_width.to_f, 0.001
+    assert_nil spine.paragraph_styles.find_by(name: "logo")
+  end
+
+  test "a logo_style param that is not a hash is no error: the layout is saved, the logo style untouched" do
+    front_page = @ps.document_designs.create!(doc_type: "front_page")
+    patch design.theme_paper_size_document_design_path(@theme, @ps, front_page),
+          params: { document_design: { logo_width: 25 }, logo_style: "right" }
+    assert_response :redirect
+    assert_in_delta 25.0, front_page.reload.logo_width.to_f, 0.001
+    assert_nil front_page.paragraph_styles.find_by(name: "logo")
   end
 
   test "a save with blank logo fields creates no logo row" do

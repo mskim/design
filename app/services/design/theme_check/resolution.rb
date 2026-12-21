@@ -11,18 +11,19 @@ module Design
     # - a fit lies whole inside the page, so the smaller ratio scales it;
     # - a heading image covers its band: the page's width and the bleed, from the bleed above the
     #   page to the heading's foot (top margin + heading lines × line height), and only on a page
-    #   type the engine draws the band for (NO_HEADING_BAND).
+    #   type the engine draws the band for (HEADING_BAND).
     # SVG and PDF are exempt, and so is a picture whose size can't be read
     # (DesignCraftRb::ImageSize reads JPEG and PNG headers).
     class Resolution
       MIN_DPI = 300
       RASTER = %w[.jpg .png].freeze
       BLEED = DesignCraftRb::Figures::BLEED
-      # The page types designcraft_rb draws no heading band for: DocProcessor.unit lays them out as
-      # classes other than Chapter, and Chapter#add_heading_background draws the band only for an
-      # instance_of?(Chapter) (designcraft_rb lib/designcraft_rb/doc_processor.rb). Keep in step.
-      NO_HEADING_BAND = %w[title_page inside_cover part_cover thanks dedication document_cover toc copyright poem
-                           picture_chapter picture_book blank_page].freeze
+      # The page types designcraft_rb draws a heading band for: Chapter#add_heading_background
+      # draws it only for an instance_of?(Chapter), and DocProcessor.unit (designcraft_rb
+      # lib/designcraft_rb/doc_processor.rb; its map is inline, not data) lays out as a Chapter the
+      # page types its map doesn't name. Covers are DocProcessor::Cover's: no band. A page type
+      # this doesn't name is never measured; add one here once the engine draws its band.
+      HEADING_BAND = %w[chapter foreword prologue epilogue appendix help information].freeze
 
       # The warnings for `materializers` ({ size key => Materializer }): each picture under
       # MIN_DPI at its lowest, named with that size.
@@ -63,7 +64,7 @@ module Design
         width = ps.width_pt.to_f
         height = ps.height_pt.to_f
         found = []
-        if dd.heading_bg_type == "image" && dd.heading_height_in_lines.to_i.positive? && !NO_HEADING_BAND.include?(dd.doc_type)
+        if dd.heading_bg_type == "image" && dd.heading_height_in_lines.to_i.positive? && HEADING_BAND.include?(dd.doc_type)
           foot = ps.top_margin_pt.to_f + (dd.heading_height_in_lines.to_i * dd.body_line_height.to_f)
           found << [ dd, "heading_bg_image", [ width + BLEED, foot + BLEED ], :cover ]
         end
