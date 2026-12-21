@@ -58,6 +58,10 @@ module Design
         RowWriter.new(theme, attributes, page_size_mm: reader.page_size_mm, images: images, pictures: pictures).write!
       end
       theme.reload
+    rescue ActiveRecord::RecordInvalid, ActiveRecord::NotNullViolation => e
+      # A null or bad value a hand-edited file puts in a column: a refusal, not a 500.
+      theme.reload
+      raise Error, "design rows are not valid: #{e.message}"
     rescue StandardError
       theme.reload
       raise

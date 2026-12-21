@@ -88,7 +88,7 @@ class Design::BookDesignFileFillTest < ActiveSupport::TestCase
     target.paper_sizes.create!(size_name: "A4", local_name: "A4", width_mm: 210, height_mm: 297)
     target.update_columns(kind: "template")
     before = [ target.paper_sizes.count, target.base_paragraph_styles.count, target.table_styles.count ]
-    assert_raises(ActiveRecord::RecordInvalid) { Design::BookDesignFile.fill!(target, BD::DesignFile.new(data)) }
+    assert_raises(Design::BookDesignFile::Error) { Design::BookDesignFile.fill!(target, BD::DesignFile.new(data)) }
     assert_equal before, [ target.paper_sizes.count, target.base_paragraph_styles.count, target.table_styles.count ]
     assert_not target.changed?
     assert_equal "template", target.kind

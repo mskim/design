@@ -60,4 +60,16 @@ class Design::BookDesignFileFillBookOverridesTest < ActiveSupport::TestCase
     assert_equal 34.0, styles["title"].font_size.to_f # 26 × 31.5/24, the design's own title at A4
     assert_equal 10.0, styles["body"].font_size.to_f  # body text is never scaled
   end
+
+  # A null or a bad value in a hand-edited file is a refusal (Error), not a 500, and leaves the theme as it was.
+  [ [ "start_on_right", nil ], [ "page_bg_fit", nil ], [ "page_bg_opacity", nil ] ].each do |field, value|
+    test "a book's #{field}: #{value.inspect} raises Error and leaves the theme as it was" do
+      book = { "size" => "152x225", "doc_types" => { "chapter" => { "layout" => { field => value } } } }
+      resolved = BD::Resolver.new(real_design, size: "152x225", book_overrides: book).call.design
+      target = Design::BookDesignFile.fill!(blank_theme, real_design)
+      before = Design::BookDesignFile::DesignWriter.new(target.reload).to_yaml
+      assert_raises(Design::BookDesignFile::Error) { Design::BookDesignFile.fill!(target, resolved) }
+      assert_equal before, Design::BookDesignFile::DesignWriter.new(target.reload).to_yaml
+    end
+  end
 end
