@@ -85,6 +85,10 @@ class Design::ParagraphStyleValidationTest < ActiveSupport::TestCase
     refute panel_valid?(row(font: "ParentFont")), "per field: the parent's font is not the parent's bold_font"
   end
 
+  test "Minsoo (book_fonts, the Modern and Avant-garde body text) is an available font" do
+    assert panel_valid?(row(font: "Minsoo-Regular", bold_font: "Minsoo-Bold"))
+  end
+
   test "colours: CMYK=c,m,y,k, #rrggbb or a legacy name (what ColorValue reads)" do
     Design::ParagraphStyle::COLOR_FIELDS.each do |f|
       [ "CMYK=0,0,0,100", "CMYK=10.5,0,.5,100", "CMYK= 1 , 2 ,3,4", "#1a2B3c", "black", "Gray" ].each do |v|

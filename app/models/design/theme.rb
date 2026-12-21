@@ -47,6 +47,7 @@ module Design
 
     AVAILABLE_FONTS = [
       "smShinShinMyungjoP-30", "smShinShinMyungjo", "Shinmoon", # Korean gothic: Noto Sans KR (no smGothic)
+      "Minsoo-Regular", "Minsoo-Bold", # 민수, a Myungjo for body text (book_fonts, 2026-12-22)
       "NotoSerifKR-ExtraLight", "NotoSerifKR-Light", "NotoSerifKR-Regular", "NotoSerifKR-Medium",
       "NotoSerifKR-SemiBold", "NotoSerifKR-Bold", "NotoSerifKR-ExtraBold", "NotoSerifKR-Black",
       "NotoSansKR-Thin", "NotoSansKR-ExtraLight", "NotoSansKR-Light", "NotoSansKR-Regular",
