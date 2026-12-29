@@ -192,6 +192,7 @@ ko:
       columns: "단 수"
       gutter: "단 간격 (pt)"
       toc_v_align: "차례 글자 세로 정렬"
+      toc_part_indent: "부 아래 장 들여쓰기"
       heading_elements: "제목 요소"
       add: "+ 추가"
       add_style: "스타일 추가"

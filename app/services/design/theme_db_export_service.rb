@@ -66,7 +66,7 @@ module Design
         CREATE TABLE document_designs (
           id INTEGER PRIMARY KEY, paper_size_id INTEGER NOT NULL REFERENCES paper_sizes(id),
           doc_type TEXT NOT NULL, heading_height_in_lines INTEGER DEFAULT 6,
-          heading_v_align TEXT DEFAULT 'center', toc_v_align TEXT DEFAULT 'bottom',
+          heading_v_align TEXT DEFAULT 'center', toc_v_align TEXT DEFAULT 'bottom', toc_part_indent REAL,
           column_count INTEGER DEFAULT 1,
           gutter REAL DEFAULT 10.0, has_header BOOLEAN DEFAULT 0, has_footer BOOLEAN DEFAULT 0,
           header_left_content_string TEXT, header_right_content_string TEXT,
@@ -164,7 +164,7 @@ module Design
           db.execute(<<~SQL, document_design_values(dd))
             INSERT INTO document_designs (
               id, paper_size_id, doc_type,
-              heading_height_in_lines, heading_v_align, toc_v_align,
+              heading_height_in_lines, heading_v_align, toc_v_align, toc_part_indent,
               column_count, gutter,
               has_header, has_footer,
               header_left_content_string, header_right_content_string,
@@ -184,7 +184,7 @@ module Design
               back_wing_image_width_percent, back_wing_image_ratio, back_wing_item_gap,
               page_bg_pages, page_bg_fit, page_bg_opacity,
               created_at, updated_at
-            ) VALUES (#{Array.new(57, "?").join(", ")})
+            ) VALUES (#{Array.new(58, "?").join(", ")})
           SQL
 
           dd.paragraph_styles.each { |style| insert_style(db, style) }
@@ -202,7 +202,7 @@ module Design
 
     def document_design_values(dd)
       [ dd.id, dd.paper_size_id, dd.doc_type,
-        dd.heading_height_in_lines, dd.heading_v_align, dd.toc_v_align,
+        dd.heading_height_in_lines, dd.heading_v_align, dd.toc_v_align, (f(dd.toc_part_indent) if dd.has_attribute?(:toc_part_indent)),
         dd.column_count, f(dd.gutter),
         dd.has_header ? 1 : 0, dd.has_footer ? 1 : 0,
         dd.header_left_content_string, dd.header_right_content_string,

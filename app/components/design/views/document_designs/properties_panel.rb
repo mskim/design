@@ -111,6 +111,11 @@ module Design
                 select_field(I18n.t("design.properties_panel.heading_v_align"), :heading_v_align, %w[center top bottom], i18n_scope: "v_align")
                 if @document_design.doc_type == "toc"
                   select_field(I18n.t("design.properties_panel.toc_v_align"), :toc_v_align, %w[bottom center top], i18n_scope: "v_align")
+                  if @document_design.has_attribute?(:toc_part_indent)
+                    number_field(I18n.t("design.properties_panel.toc_part_indent"), :toc_part_indent, unit: :pt, step: 0.5,
+                                 placeholder: Design::DocumentDesign::TOC_PART_INDENT_DEFAULT,
+                                 min: Design::DocumentDesign::TOC_PART_INDENT.min, max: Design::DocumentDesign::TOC_PART_INDENT.max)
+                  end
                 end
               end
             end

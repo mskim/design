@@ -105,7 +105,7 @@ module Design
     def document_design_params
       permitted = params.require(:document_design).permit(
         :heading_height_in_lines, :heading_v_align,
-        :toc_v_align,
+        :toc_v_align, :toc_part_indent,
         :has_header, :has_footer,
         :header_left_content_string, :header_right_content_string,
         :footer_left_content_string, :footer_right_content_string,
@@ -122,6 +122,7 @@ module Design
       )
       permitted = permitted.except(*PICTURE_PARAMS) unless @paper_size.default_size?
       permitted = permitted.except(*PAGE_BACKGROUND_PARAMS) unless Design::DocumentDesign.page_background_columns?
+      permitted = permitted.except(:toc_part_indent) unless Design::DocumentDesign.column_names.include?("toc_part_indent")
       permitted
     end
 

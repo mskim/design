@@ -30,7 +30,7 @@ class Design::ThemeDbExportBackWingTest < ActiveSupport::TestCase
     partial = Design::DocumentDesign.select(Design::DocumentDesign.column_names - COLUMNS).find(@wing.id)
     values = Design::ThemeDbExportService.new(@theme).send(:document_design_values, partial)
 
-    assert_equal 57, values.size
+    assert_equal 58, values.size
     assert_equal [ nil, nil, nil ], values[-8, 3] # the three; then the page background's three, created_at, updated_at
   end
 end

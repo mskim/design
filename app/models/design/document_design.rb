@@ -103,6 +103,12 @@ module Design
     validates :page_bg_pages, inclusion: { in: PAGE_BG_PAGES }, if: -> { has_attribute?(:page_bg_pages) }
     validates :page_bg_fit, inclusion: { in: PAGE_BG_FITS }, if: -> { has_attribute?(:page_bg_fit) }
     validates :page_bg_opacity, numericality: { only_integer: true, in: 0..100 }, if: -> { has_attribute?(:page_bg_opacity) }
+
+    # The TOC's indent (pt) for a chapter listed under a part (부), past the part's line. An app
+    # without the column (it is the host app's, like toc_v_align) gets the default.
+    TOC_PART_INDENT = (0..60)
+    TOC_PART_INDENT_DEFAULT = 10
+    validates :toc_part_indent, numericality: { in: TOC_PART_INDENT }, allow_nil: true, if: -> { has_attribute?(:toc_part_indent) }
     validate :no_page_background_on_cover_piece
 
     # The host has the page background columns (book_write migrates them in images plan C).
@@ -311,6 +317,10 @@ module Design
 
     def effective_toc_v_align
       toc_v_align || "bottom"
+    end
+
+    def effective_toc_part_indent
+      (self[:toc_part_indent] if has_attribute?(:toc_part_indent))&.to_f || TOC_PART_INDENT_DEFAULT.to_f
     end
 
     def body_line_count

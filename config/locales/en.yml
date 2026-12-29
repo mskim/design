@@ -192,6 +192,7 @@ en:
       columns: "Columns"
       gutter: "Gutter (pt)"
       toc_v_align: "TOC Text V-Align"
+      toc_part_indent: "Indent Under Part"
       heading_elements: "Heading Elements"
       add: "+ Add"
       add_style: "Add Style"

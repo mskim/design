@@ -97,6 +97,7 @@ ActiveRecord::Schema[8.1].define(version: 2) do
     t.string "photo_fit", default: "cover"
     t.decimal "photo_border_width", precision: 6, scale: 2, default: "0.3"
     t.string "photo_border_color", default: "#000000"
+    t.decimal "toc_part_indent"
     t.string "toc_v_align"
     t.string "layout_class", default: "RLayout::RDocument"
     t.string "page_bg_color"

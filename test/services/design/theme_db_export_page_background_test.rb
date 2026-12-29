@@ -28,7 +28,7 @@ class Design::ThemeDbExportPageBackgroundTest < ActiveSupport::TestCase
     partial = Design::DocumentDesign.select(Design::DocumentDesign.column_names - COLUMNS).find(@chapter.id)
     values = Design::ThemeDbExportService.new(@theme).send(:document_design_values, partial)
 
-    assert_equal 57, values.size
+    assert_equal 58, values.size
     assert_equal [ nil, nil, nil ], values[-5, 3] # the three; then created_at, updated_at
   end
 end
