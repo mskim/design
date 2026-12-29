@@ -27,7 +27,7 @@ class Design::DropcapSectionTest < ActiveSupport::TestCase
     assert b, "the dropcap box"
     assert_equal "dropcap", b["data-hash-field"]
     assert_equal "checkbox", ctl(doc, "enabled")["type"]
-    { "lines" => [ 2, 6 ], "chars" => [ 1, 4 ] }.each do |k, (min, max)|
+    { "lines" => [ 2, 6 ], "chars" => [ 1, 4 ], "gap" => [ 0, 20 ] }.each do |k, (min, max)|
       input = ctl(doc, k)
       assert_equal "text", input["type"], k
       scrub = input.ancestors("[data-controller='design--scrub-input']").first
@@ -59,6 +59,7 @@ class Design::DropcapSectionTest < ActiveSupport::TestCase
     refute ctl(doc, "enabled").key?("checked")
     assert_equal "2", ctl(doc, "lines")["value"]
     assert_equal "1", ctl(doc, "chars")["value"]
+    assert_equal "4", ctl(doc, "gap")["value"]
     assert ctl(doc, "align_left_edge").key?("checked")
     refute ctl(doc, "scale_descenders").key?("checked")
     assert ctl(doc, "lines").key?("disabled"), "parts are off with the cap"

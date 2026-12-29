@@ -29,6 +29,9 @@ module Design
               rows do
                 dropcap_number("lines", Design::ParagraphStyle::DROPCAP_LINES)
                 dropcap_number("chars", Design::ParagraphStyle::DROPCAP_CHARS)
+                render Design::Views::Inputs::NumberField.new(
+                  name: dropcap_name("gap"), value: dropcap_values["gap"].to_s, label: dropcap_t("gap"), unit: :pt, step: 0.5,
+                  min: Design::ParagraphStyle::DROPCAP_GAP.min, max: Design::ParagraphStyle::DROPCAP_GAP.max, disabled: parts_disabled?)
                 dropcap_font
                 div(class: "col-span-2") do
                   render Design::Views::Inputs::ColorField.new(

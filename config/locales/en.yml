@@ -365,6 +365,7 @@ en:
         name_invalid: "This name can't be used"
         dropcap_lines: "Lines must be 2–6"
         dropcap_chars: "Characters must be 1–4"
+        dropcap_gap: "Gap to text must be 0–20 pt"
         dropcap_color: "Must be CMYK=c,m,y,k or #rrggbb"
         dropcap_font: "Choose a font from the list"
     page_section:
@@ -604,6 +605,7 @@ en:
       disabled: "Off"
       lines: "Lines"
       chars: "Characters"
+      gap: "Gap to text"
       font: "Font"
       color: "Colour"
       same_as_body: "Same as body"

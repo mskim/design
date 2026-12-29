@@ -365,6 +365,7 @@ ko:
         name_invalid: "이 이름은 쓸 수 없습니다"
         dropcap_lines: "줄 수는 2–6이어야 합니다"
         dropcap_chars: "글자 수는 1–4여야 합니다"
+        dropcap_gap: "본문과의 간격은 0–20pt여야 합니다"
         dropcap_color: "CMYK=c,m,y,k 또는 #rrggbb 형식이어야 합니다"
         dropcap_font: "목록에 있는 글꼴을 골라 주세요"
     page_section:
@@ -604,6 +605,7 @@ ko:
       disabled: "끔"
       lines: "줄 수"
       chars: "글자 수"
+      gap: "본문과의 간격"
       font: "글꼴"
       color: "색"
       same_as_body: "본문과 같게"

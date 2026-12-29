@@ -87,12 +87,14 @@ module Design
     COLOR = /\A(CMYK=(\s*[+-]?(\d+(\.\d*)?|\.\d+)\s*)(,\s*[+-]?(\d+(\.\d*)?|\.\d+)\s*){3}|#\h{6}|(?i:black|white|red|blue|green|gray))\z/
 
     # A body style's drop cap (spec 2026-10-17): one JSON field. nil inherits, {"enabled"=>false}
-    # is explicitly off, else {lines, chars, font, color, align_left_edge, scale_descenders};
-    # blank font/color = the body's own.
-    DROPCAP_KEYS = %w[lines chars font color align_left_edge scale_descenders].freeze
+    # is explicitly off, else {lines, chars, font, color, align_left_edge, scale_descenders, gap};
+    # blank font/color = the body's own; gap = points between the cap and the text beside it.
+    DROPCAP_KEYS = %w[lines chars font color align_left_edge scale_descenders gap].freeze
     DROPCAP_LINES = (2..6)
     DROPCAP_CHARS = (1..4)
-    DROPCAP_DEFAULT = { "lines" => 2, "chars" => 1, "align_left_edge" => true, "scale_descenders" => false }.freeze
+    DROPCAP_GAP = (0..20)
+    # designcraft_rb's Styles.dropcap gives a cap without a gap the same 4 pt.
+    DROPCAP_DEFAULT = { "lines" => 2, "chars" => 1, "align_left_edge" => true, "scale_descenders" => false, "gap" => 4 }.freeze
     DROPCAP_OFF = { "enabled" => false }.freeze
 
     # Fields a doc type inherits from the theme base only, never from chapter: a cap set
@@ -116,11 +118,22 @@ module Design
         next if value[k].blank?
         out[k] = value[k].is_a?(Integer) ? value[k] : Integer(value[k].to_s.strip, 10, exception: false) || value[k]
       end
+      out["gap"] = normalize_dropcap_gap(value["gap"]) if value["gap"].present?
       %w[font color].each { |k| out[k] = value[k].to_s.strip if value[k].to_s.strip.present? }
       %w[align_left_edge scale_descenders].each do |k|
         out[k] = ActiveModel::Type::Boolean.new.cast(value[k]) unless value[k].nil? || value[k] == ""
       end
       out.presence
+    end
+
+    # Points to 2 decimals, whole ones as an Integer (3, not 3.0); a non-number stays as given so
+    # validation reports it.
+    def self.normalize_dropcap_gap(value)
+      gap = value.is_a?(Numeric) ? value.to_f : Float(value.to_s.strip, exception: false)
+      return value if gap.nil? || !gap.finite?
+
+      gap = gap.round(2)
+      gap == gap.round ? gap.round : gap
     end
 
     # For comparison only: an enabled cap with its missing keys taken from DROPCAP_DEFAULT,
@@ -214,7 +227,7 @@ module Design
       Design::Theme::AVAILABLE_FONTS + [ stored, parent ].compact
     end
 
-    # The drop cap's parts, as the panel offers them: lines 2–6, chars 1–4, a colour as
+    # The drop cap's parts, as the panel offers them: lines 2–6, chars 1–4, a gap of 0–20 pt, a colour as
     # COLOR, a font as the font fields (its stored or parent cap's font round-trips).
     def dropcap_field
       return unless attribute_came_from_user?("dropcap")
@@ -224,9 +237,13 @@ module Design
       error = ->(key) { errors.add(:dropcap, I18n.t("design.style_panel.errors.dropcap_#{key}")) }
       error.(:lines) unless whole_in?(cap.fetch("lines", DROPCAP_DEFAULT["lines"]), DROPCAP_LINES)
       error.(:chars) unless whole_in?(cap.fetch("chars", DROPCAP_DEFAULT["chars"]), DROPCAP_CHARS)
+      error.(:gap) unless self.class.dropcap_gap?(cap.fetch("gap", DROPCAP_DEFAULT["gap"]))
       error.(:color) if cap["color"] && !cap["color"].match?(COLOR)
       error.(:font) if cap["font"] && !allowed_dropcap_fonts.include?(cap["font"])
     end
+
+    # A gap the drop cap takes: a number of points in DROPCAP_GAP.
+    def self.dropcap_gap?(gap) = gap.is_a?(Numeric) && DROPCAP_GAP.cover?(gap)
 
     # Range#include? on a numeric range is cover?, which a Float like 2.5 passes.
     def whole_in?(n, range) = n.is_a?(Integer) && range.include?(n)

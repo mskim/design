@@ -71,6 +71,28 @@ class Design::ParagraphStyleDropcapTest < ActiveSupport::TestCase
     assert_includes r.errors[:dropcap], I18n.t("design.style_panel.errors.dropcap_chars")
   end
 
+  test "normalize_dropcap: the gap is points, whole ones an Integer" do
+    assert_equal 3, PS.normalize_dropcap("lines" => 2, "gap" => "3")["gap"]
+    assert_equal 2.5, PS.normalize_dropcap("lines" => 2, "gap" => " 2.5 ")["gap"]
+    assert_equal 4, PS.normalize_dropcap("lines" => 2, "gap" => 4.0)["gap"]
+    assert_equal "wide", PS.normalize_dropcap("lines" => 2, "gap" => "wide")["gap"]
+    refute PS.normalize_dropcap("lines" => 2, "gap" => "").key?("gap")
+  end
+
+  test "a cap without a gap has the default 4 pt" do
+    assert PS.same_value?("dropcap", { "lines" => 2 }, { "lines" => 2, "gap" => "4" })
+    refute PS.same_value?("dropcap", { "lines" => 2 }, { "lines" => 2, "gap" => 0 })
+  end
+
+  test "style panel validation: the gap is 0–20 pt" do
+    [ -1, 20.5, "wide" ].each do |gap|
+      r = row(dropcap: { "lines" => 2, "gap" => gap })
+      refute panel_valid?(r), gap.inspect
+      assert_includes r.errors[:dropcap], I18n.t("design.style_panel.errors.dropcap_gap"), gap.inspect
+    end
+    [ 0, 2.5, 20 ].each { |gap| assert panel_valid?(row(dropcap: { "lines" => 2, "gap" => gap })), gap.inspect }
+  end
+
   test "same_value? compares dropcap by its normalized form" do
     assert PS.same_value?("dropcap", { "lines" => 2 }, '{"lines":"2"}')
     refute PS.same_value?("dropcap", { "lines" => 2 }, { "lines" => 3 })
